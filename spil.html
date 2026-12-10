@@ -596,10 +596,11 @@
     const lazyImgs = new Set(items.map(m => m.querySelector('img[loading="lazy"]')).filter(Boolean));
     function updateSizes() {
       const grid = isGrid();
-      items.forEach(m => {
+      const widths = items.map(m => Math.ceil(m.getBoundingClientRect().width));
+      items.forEach((m, i) => {
         const img = m.querySelector('img');
         if (!img) return;
-        const w = Math.ceil(m.getBoundingClientRect().width);
+        const w = widths[i];
         if (!grid && lazyImgs.has(img)) img.loading = 'lazy';
         if (w) img.sizes = w + 'px';
         if (grid) img.loading = 'eager';
@@ -623,6 +624,7 @@
       const grid = isGrid();
       const poster = grid ? v.dataset.thumb : (v.dataset.poster || v.dataset.thumb);
       if (v.getAttribute('poster') !== poster) v.setAttribute('poster', poster);
+      if (root.classList.contains('vt')) return;   // nothing loads or plays while the images move
 
       if (fig.classList.contains('sound') && !grid) {
         // press-play video: shows its poster until clicked
@@ -706,6 +708,7 @@
       if (!document.startViewTransition || reduce) { update(); afterMorph(); return; }
 
       root.classList.add('vt');
+      videos.forEach(v => { if (!v.paused) v.pause(); });
       const toList = isGrid();
       const before = items.map(m => m.getBoundingClientRect());
       const was = new Set();
@@ -733,6 +736,9 @@
         const folded = r => fitIn(r.width, r.height, tile);
 
         const css = [`::view-transition-group(m-${anchor}) { z-index: 3; }`];
+        // shrinking into the mosaic: use the sharp big picture, not the tile stretched up
+        if (!toList) css.push(`::view-transition-old(m-${anchor}) { opacity: 1; }`,
+                              `::view-transition-new(m-${anchor}) { opacity: 0; }`);
         was.forEach(i => {
           if (i === anchor) return;
           const r = before[i];
@@ -788,7 +794,48 @@
       return i >= 0 ? i : currentItem();
     }
 
+    // Before a tile opens: its big file (and the next two) ready and decoded,
+    // 0.3 s at most, so it grows sharp instead of stretching the small one.
+    const warmed = new Set();
+    function warm(i) {
+      const jobs = [];
+      for (let j = i; j < Math.min(items.length, i + 3); j++) {
+        const m = items[j], img = m.querySelector('img'), v = m.querySelector('video');
+        const url = img ? img.getAttribute('src') : (v && m.classList.contains('sound') ? v.dataset.poster : null);
+        if (url && !warmed.has(url)) {
+          warmed.add(url);
+          const pre = new Image();
+          pre.src = url;
+          if (pre.decode) jobs.push(pre.decode().catch(() => {}));
+        }
+      }
+      return jobs;
+    }
+    function ready(i) {
+      const jobs = warm(i);
+      const m = items[i], v = m.querySelector('video');
+      if (v && m.classList.contains('sound')) {
+        jobs.push(Promise.all(jobs).then(() => {          // shows its big poster
+          if (v.hasAttribute('src')) { v.removeAttribute('src'); v.load(); }
+          v.setAttribute('poster', v.dataset.poster);
+        }));
+      } else if (v && v.getAttribute('src') !== v.dataset.src) {   // first frame of the full video
+        v.muted = true; v.loop = true;
+        v.src = v.dataset.src;
+        jobs.push(new Promise(r => {
+          v.addEventListener('loadeddata', r, { once: true });
+          v.addEventListener('error', r, { once: true });
+        }));
+      }
+      return Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 300))]);
+    }
+    let opening = false;
     function showList(i) {
+      if (opening) return;
+      opening = true;
+      ready(i).then(() => { opening = false; openList(i); });
+    }
+    function openList(i) {
       morph(() => {
         root.classList.remove('view-grid');
         const r = items[i].getBoundingClientRect();
@@ -809,7 +856,9 @@
 
     // ── Clicks on the images ──────────────────────────────
     items.forEach((m, i) => {
+      m.addEventListener('pointerenter', () => { if (isGrid()) warm(i); });
       m.addEventListener('click', () => {
+        if (root.classList.contains('vt')) return;
         if (isGrid()) { showList(i); return; }   // a tile opens the scroll view right there
         if (!m.classList.contains('sound')) return;
         const v = m.querySelector('video');
