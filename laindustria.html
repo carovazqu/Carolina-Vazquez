@@ -343,27 +343,6 @@
     .credits dd { margin-top: 2px; }
 
     /* ═══════════════════════════════════════════
-       FOOTER — Previous / Next project
-    ═══════════════════════════════════════════ */
-    .page-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 16px 0 8px;
-    }
-    .footer-pill {
-      background: var(--pill-bg);
-      color: var(--footer-text);
-      border-radius: var(--r-pill);
-      padding: 8px 15px;
-      font-size: var(--pill-size);
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background-color 0.2s ease;
-    }
-    .footer-pill:hover { background: var(--pill-hover); }
-
-    /* ═══════════════════════════════════════════
        RESPONSIVE
     ═══════════════════════════════════════════ */
     @media (max-width: 768px) {
@@ -556,10 +535,6 @@
     </main>
 
     <!-- ═══════════════════ FOOTER — CHANGE the neighbouring projects ═══════════════════ -->
-    <footer class="page-footer">
-      <a href="learning.html" class="footer-pill">Previous</a>
-      <a href="sudor.html" class="footer-pill">Next</a>
-    </footer>
 
   </div>
 
@@ -573,13 +548,32 @@
     const isGrid = () => root.classList.contains('view-grid');
     const onScreen = (r, margin = 0) => r.width > 0 && r.bottom > 2 - margin && r.top < innerHeight - 2 + margin;
 
-    // ── Modular view columns (~230px tiles). Same count with the panel open:
-    //    the tiles just get smaller as the panel pushes them, like on the home.
-    function gridCols() {
-      const w = document.documentElement.clientWidth - 2 * parseFloat(getComputedStyle(document.body).paddingLeft);
-      return Math.max(2, Math.min(7, Math.floor((w + 8) / 238)));
-    }
+    // ── Modular view columns ──────────────────────────────
+    // Long projects: ~230px tiles, the same count with the panel open.
+    // Short projects: as few columns as still fit the screen, so the tiles
+    // grow into the empty space below (nothing is cropped).
+    const media  = document.querySelector('.media');
     const setCols = n => root.style.setProperty('--cols', n);
+    const pad = () => parseFloat(getComputedStyle(document.body).paddingLeft);
+    function siteWidth(open) {
+      const w = document.documentElement.clientWidth - 2 * pad();
+      return open && !matchMedia('(max-width: 768px)').matches ? w - info.offsetWidth : w;
+    }
+    function gridCols(open = root.classList.contains('info-open')) {
+      const most = Math.max(2, Math.min(7, Math.floor((siteWidth(false) + 8) / 238)));
+      if (!isGrid()) return most;
+      const room = innerHeight - 2 * pad(), y = window.scrollY;
+      let n = most;
+      media.style.width = siteWidth(open) + 'px';     // measured at the width it will have
+      for (let c = Math.min(3, most); c < most; c++) {
+        setCols(c);
+        if (media.offsetHeight <= room) { n = c; break; }
+      }
+      media.style.width = '';
+      setCols(n);
+      if (window.scrollY !== y) window.scrollTo(0, y);
+      return n;
+    }
 
     // Images pick the small or the big file from the size they are shown at.
     // Mosaic: all the (small) tiles load at once · scroll view: big files load as you get to them.
@@ -640,9 +634,37 @@
     videos.forEach(v => videoObserver.observe(v));
 
     // ── Project Info panel ────────────────────────────────
+    // In the mosaic the panel can change the number of columns: the tiles then
+    // glide from where they were to their new place, at the panel's pace.
+    const site = document.querySelector('.site');
+    let glides = [];
     function setInfo(open) {
+      const grid = isGrid() && !root.classList.contains('vt');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const els = items;
+      const first = grid ? els.map(el => el.getBoundingClientRect()) : [];
+      const was = root.style.getPropertyValue('--cols');
+      const glide = grid && !reduce && (String(gridCols(open)) !== was || glides.length > 0);
+      glides.forEach(a => a.cancel());
+      glides = [];
+      if (glide) site.style.transition = 'none';
       root.classList.toggle('info-open', open);
       infoBtn.setAttribute('aria-expanded', String(open));
+      if (glide) {
+        const last = els.map(el => el.getBoundingClientRect());
+        site.style.transition = '';
+        const dur = parseFloat(getComputedStyle(root).getPropertyValue('--dur')) * 1000 || 550;
+        els.forEach((el, i) => {
+          const a = first[i], b = last[i];
+          if (!b.width || (!onScreen(a) && !onScreen(b))) return;
+          glides.push(el.animate([
+            { transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` },
+            { transformOrigin: '0 0', transform: 'none' }
+          ], { duration: dur, easing: VT_EASE }));
+        });
+        const mine = glides;
+        Promise.all(mine.map(a => a.finished)).then(() => { if (glides === mine) glides = []; }, () => {});
+      }
       setTimeout(() => { updateSizes(); syncVideos(); }, 600);
     }
     function openInfo() {
@@ -835,6 +857,7 @@
     function showGrid(i) {
       morph(() => {
         root.classList.add('view-grid');
+        gridCols();
         const r = items[i].getBoundingClientRect();
         window.scrollTo(0, window.scrollY + r.top + r.height / 2 - innerHeight / 2);
       }, i);
