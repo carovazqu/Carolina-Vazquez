@@ -231,7 +231,11 @@
       opacity: 0;           /* JS sets 1 after positioning */
       pointer-events: none;
       z-index: 100;
+      backdrop-filter: blur(40px) saturate(160%);
+      -webkit-backdrop-filter: blur(40px) saturate(160%);
     }
+    #panel.glass { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 10px 40px rgba(0,0,0,0.08); }
+    body.dark-mode #panel.glass { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 10px 40px rgba(0,0,0,0.3); }
 
     /* Carolina text inside the pill */
     #pill-text {
@@ -566,6 +570,7 @@
     const DUR       = '0.55s';
     const savedTheme = localStorage.getItem('theme');
     let   PILL_BG   = savedTheme === 'dark' ? '#1a1a1a' : '#f4f4f4';
+    const glassBg   = () => isDark ? 'rgba(26,26,26,0.62)' : 'rgba(244,244,244,0.62)';
     let   isDark    = savedTheme === 'dark';
     if (isDark) {
       document.body.classList.add('dark-mode');
@@ -692,14 +697,17 @@
         `top ${DUR} ${EASE_OPEN}`,
         `width ${DUR} ${EASE_OPEN}`,
         `height ${DUR} ${EASE_OPEN}`,
-        `border-radius ${DUR} ${EASE_OPEN}`
+        `border-radius ${DUR} ${EASE_OPEN}`,
+        `background-color ${DUR} ease`
       ].join(', ');
 
-      panel.style.left         = panelLeft + 'px';
-      panel.style.top          = panelTop  + 'px';
-      panel.style.width        = panelW    + 'px';
-      panel.style.height       = panelH    + 'px';
-      panel.style.borderRadius = endRadius;
+      panel.style.left            = panelLeft + 'px';
+      panel.style.top             = panelTop  + 'px';
+      panel.style.width           = panelW    + 'px';
+      panel.style.height          = panelH    + 'px';
+      panel.style.borderRadius    = endRadius;
+      panel.style.backgroundColor = glassBg();
+      panel.classList.add('glass');
 
       setTimeout(() => {
         bioContent.classList.add('visible');
@@ -730,9 +738,11 @@
           `top ${DUR} ${EASE}`,
           `width ${DUR} ${EASE}`,
           `height ${DUR} ${EASE}`,
-          `border-radius ${DUR} ${EASE}`
+          `border-radius ${DUR} ${EASE}`,
+          `background-color ${DUR} ease`
         ].join(', ');
 
+        panel.classList.remove('glass');
         panel.style.left            = pillRect.left   + 'px';
         panel.style.top             = pillRect.top    + 'px';
         panel.style.width           = pillRect.width  + 'px';
@@ -776,7 +786,7 @@
       PILL_BG = isDark ? '#1a1a1a' : '#f4f4f4';
       // Always update panel background with smooth transition
       panel.classList.add('theme-transitioning');
-      panel.style.backgroundColor = PILL_BG;
+      panel.style.backgroundColor = isOpen ? glassBg() : PILL_BG;
       setTimeout(() => panel.classList.remove('theme-transitioning'), 300);
       document.getElementById('theme-sun').style.display  = isDark ? 'none'  : 'block';
       document.getElementById('theme-moon').style.display = isDark ? 'block' : 'none';
