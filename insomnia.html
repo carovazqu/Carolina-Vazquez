@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Insomnia Cookies — by Carolina Vázquez.">
+  <title>Insomnia Cookies — Carolina Vázquez</title>
+  <script>
+    try {
+      if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-mode');
+      // coming back to the home from a project never replays the intro video
+      sessionStorage.setItem('introSeen', '1');
+    } catch (e) {}
+    // columns of the modular view (kept in sync by gridCols() below)
+    (function () {
+      var w = innerWidth - 16;
+      document.documentElement.style.setProperty('--cols', Math.max(2, Math.min(7, Math.floor((w + 8) / 238))));
+    })();
+  </script>
+  <style>
+
+    /* ═══════════════════════════════════════════
+       FONTS — SF Pro system fonts (Apple devices)
+    ═══════════════════════════════════════════ */
+    @font-face {
+      font-family: 'SF Pro Display';
+      src: local('SF Pro Display Regular'), local('SFProDisplay-Regular'), local('.SFNSDisplay');
+      font-weight: 400;
+    }
+    @font-face {
+      font-family: 'SF Pro Display';
+      src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'), local('.SFNSDisplay-Bold');
+      font-weight: 700;
+    }
+    @font-face {
+      font-family: 'SF Pro Text';
+      src: local('SF Pro Text Regular'), local('SFProText-Regular'), local('.SFNSText');
+      font-weight: 400;
+    }
+
+    /* ═══════════════════════════════════════════
+       TOKENS  (same as the homepage)
+    ═══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #ffffff;
+      --text:        #1e1e1e;
+      --muted:       #767676;
+      --line:        #dedede;
+      --pill-bg:     #f4f4f4;
+      --pill-hover:  #e8e8e8;
+      --glass:       rgba(255, 255, 255, 0.78);
+      --glass-hover: rgba(255, 255, 255, 0.95);
+      --footer-text: #939393;
+
+      --font:      'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      --font-text: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+
+      --pill-size: 14px;
+      --pill-h:    33px;
+      --r-card:    12px;
+      --r-pill:    8px;
+      --gap:       8px;
+      --inset:     24px;
+      --side-w:    clamp(340px, 25vw, 460px);
+      --ease:      cubic-bezier(0.65, 0, 0.35, 1);
+      --dur:       0.55s;
+      --info-w:    100px;   /* width of the Project Info pill, measured in JS */
+    }
+
+    html.dark-mode {
+      --bg:          #000000;
+      --text:        #e8e8e8;
+      --muted:       #8c8c8c;
+      --line:        #2e2e2e;
+      --pill-bg:     #1a1a1a;
+      --pill-hover:  #2a2a2a;
+      --glass:       rgba(26, 26, 26, 0.72);
+      --glass-hover: rgba(42, 42, 42, 0.9);
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    body { padding: var(--gap); }
+
+    .site { transition: margin-left var(--dur) var(--ease); }
+    html.info-open .site { margin-left: var(--side-w); }
+
+    /* ═══════════════════════════════════════════
+       MEDIA — scroll view (default)
+       full = 16:9 across the page · half = 1890×2181, two side by side · third = three in a row
+       Nothing is cropped: every box has the image's own proportions.
+    ═══════════════════════════════════════════ */
+    .media {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: var(--gap);
+    }
+
+    .m {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--r-card);
+      background: var(--pill-bg);
+    }
+    .m.full { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+    .m.half { grid-column: span 3; aspect-ratio: 1890 / 2181; }
+    .m.third { grid-column: span 2; }
+
+    .m img,
+    .m video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* film on YouTube: our own poster + play button; the YouTube player
+       (with its title bar) only loads when you press play */
+    .m iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .m.embed { cursor: pointer; }
+
+    /* press-play videos with sound */
+    .m.sound { cursor: pointer; }
+    .play {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .m.sound.playing .play,
+    .m.embed.playing .play,
+    html.view-grid .play { opacity: 0; }
+
+    /* short text between images (scroll view only) */
+    .note {
+      grid-column: 1 / -1;
+      max-width: 420px;
+      padding: 40px 16px;
+      font-family: var(--font-text);
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    /* ═══════════════════════════════════════════
+       MEDIA — modular view: small mosaic, a short scroll
+       for an overview of the whole project
+    ═══════════════════════════════════════════ */
+    html.view-grid .media {
+      display: block;
+      column-count: var(--cols);
+      column-gap: var(--gap);
+    }
+    html.view-grid .m {
+      margin-bottom: var(--gap);
+      -webkit-column-break-inside: avoid;
+      break-inside: avoid;
+      cursor: pointer;
+    }
+    html.view-grid .note { display: none; }
+
+    /* ═══════════════════════════════════════════
+       TOP BAR — Project Info + Back Home (left), view + theme (right)
+    ═══════════════════════════════════════════ */
+    .topbar {
+      position: fixed;
+      top: var(--inset);
+      left: var(--inset);
+      right: var(--inset);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 60;
+    }
+    .topbar-left,
+    .topbar-right { display: flex; gap: var(--gap); pointer-events: auto; }
+    .topbar-left  { view-transition-name: tb-left; transition: transform var(--dur) var(--ease); }
+    .topbar-right { view-transition-name: tb-right; }
+
+    /* with the panel open, Back Home sits at the top-left of the images */
+    html.info-open .topbar-left { transform: translateX(calc(var(--side-w) - var(--info-w) - var(--gap))); }
+
+    .ui-pill {
+      height: var(--pill-h);
+      padding: 0 15px;
+      border: none;
+      border-radius: var(--r-pill);
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: var(--pill-size);
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color 0.2s ease, opacity 0.25s ease;
+    }
+    .ui-pill:hover { background: var(--glass-hover); }
+    .ui-pill.icon {
+      width: 35px;
+      padding: 0;
+      justify-content: center;
+    }
+    .ui-pill svg { display: block; }
+
+    html.info-open #info-btn { opacity: 0; pointer-events: none; }
+
+    .icon-grid, .icon-list, .icon-moon { display: none !important; }
+    html:not(.view-grid) .icon-grid { display: block !important; }
+    html.view-grid .icon-list       { display: block !important; }
+    html.dark-mode .icon-sun        { display: none !important; }
+    html.dark-mode .icon-moon       { display: block !important; }
+
+    /* ═══════════════════════════════════════════
+       PROJECT INFO PANEL (same type and sizes as About Me)
+    ═══════════════════════════════════════════ */
+    .info {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: var(--side-w);
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      padding: var(--inset) 20px 28px var(--inset);
+      background: var(--bg);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition:
+        transform var(--dur) var(--ease),
+        background-color 0.3s ease,
+        visibility 0s linear var(--dur);
+    }
+    html.info-open .info {
+      transform: translateX(0);
+      visibility: visible;
+      transition:
+        transform var(--dur) var(--ease),
+        background-color 0.3s ease,
+        visibility 0s;
+    }
+
+    .info-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: var(--pill-h);
+    }
+    .info-label { font-size: var(--pill-size); }
+    .info-close {
+      width: 33px;
+      height: 33px;
+      margin-right: -9px;
+      border: none;
+      border-radius: var(--r-pill);
+      background: none;
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.2s ease;
+    }
+    .info-close:hover { background: var(--pill-bg); }
+
+    .info-title {
+      margin-top: 8px;
+      font-size: clamp(26px, 2.17vw, 36px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+    }
+
+    .info-body { margin-top: clamp(40px, 24vh, 200px); }
+
+    .info-actions { display: flex; flex-wrap: wrap; gap: var(--gap); }
+    .soft-pill {
+      display: inline-flex;
+      align-items: center;
+      height: var(--pill-h);
+      padding: 0 15px;
+      border-radius: var(--r-pill);
+      background: var(--pill-bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: var(--pill-size);
+      text-decoration: none;
+      transition: background-color 0.2s ease;
+    }
+    .soft-pill:hover { background: var(--pill-hover); }
+
+    .info-text {
+      margin-top: 20px;
+      max-width: 420px;
+      font-family: var(--font-text);
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .info-text p + p { margin-top: 1.4em; }
+
+    /* Credits / Awards boxes */
+    .info-box {
+      margin-top: 28px;
+      padding: 16px 18px 6px;
+      border-radius: var(--r-card);
+      background: var(--pill-bg);
+      transition: background-color 0.3s ease;
+    }
+    .info-box + .info-box { margin-top: var(--gap); }
+    .info-box-label {
+      font-size: var(--pill-size);
+      font-weight: 400;
+      margin-bottom: 12px;
+    }
+    .credits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 16px;
+      font-family: var(--font-text);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .credits > div { padding: 10px 0 12px; border-top: 1px solid var(--line); }
+    .credits dt { color: var(--muted); }
+    .credits dd { margin-top: 2px; }
+
+    /* ═══════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════ */
+    @media (max-width: 768px) {
+      :root { --gap: 6px; --inset: 16px; --side-w: 100vw; }
+      html.info-open .site { margin-left: 0; }
+      html.info-open body { overflow: hidden; }
+      html.info-open .topbar-left { transform: none; }   /* the panel covers the whole screen */
+
+      .m.half, .m.third { grid-column: 1 / -1; }
+      .note { padding: 28px 10px; }
+
+      .info { padding: var(--inset) 20px 24px; }
+      .info-title { font-size: 30px; }
+      .info-body { margin-top: 48px; }
+    }
+
+    /* ═══════════════════════════════════════════
+       SCROLL ⇄ MODULAR TRANSITION (View Transitions API)
+       Same curve as the panel. No fades: the image you are on zooms
+       into its new place and everything else rides along the zoom.
+    ═══════════════════════════════════════════ */
+    html.vt .site, html.vt .info, html.vt .topbar-left, html.vt .ui-pill { transition: none !important; }
+
+    ::view-transition-group(*) {
+      animation-duration: 0.65s;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      height: 100%;
+      object-fit: cover;
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-old(*)    { opacity: 0; }
+    ::view-transition-old(info) { opacity: 1; }
+    ::view-transition-group(tb-left),
+    ::view-transition-group(tb-right) { z-index: 4; }
+    ::view-transition-group(info)     { z-index: 5; }
+    ::view-transition-image-pair(*) { overflow: hidden; border-radius: var(--r-card); }
+    ::view-transition-image-pair(root),
+    ::view-transition-image-pair(tb-left),
+    ::view-transition-image-pair(tb-right),
+    ::view-transition-image-pair(info) { overflow: visible; border-radius: 0; }
+
+    /* ═══════════════════════════════════════════
+       LIGHT ⇄ DARK — the whole page, panel included, cross-fades as one
+       image, so nothing changes before the rest (instant where unsupported)
+    ═══════════════════════════════════════════ */
+    html.theme-switch,
+    html.theme-switch *,
+    html.theme-switch *::before,
+    html.theme-switch *::after { transition: none !important; }
+    html.theme-switch::view-transition-group(*) { animation: none; }
+    html.theme-switch::view-transition-image-pair(*) { isolation: isolate; }
+    html.theme-switch::view-transition-old(*),
+    html.theme-switch::view-transition-new(*) {
+      animation-duration: 0.3s;
+      animation-timing-function: ease;
+      animation-fill-mode: both;
+      mix-blend-mode: plus-lighter;
+    }
+    html.theme-switch::view-transition-old(*) { opacity: 1; animation-name: theme-out; }
+    html.theme-switch::view-transition-new(*) { animation-name: theme-in; }
+    @keyframes theme-out { to   { opacity: 0; } }
+    @keyframes theme-in  { from { opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .site, .info, .topbar-left { transition: none !important; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════ TOP BAR ═══════════════════ -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="ui-pill" id="info-btn" onclick="openInfo()" aria-controls="info" aria-expanded="false">Project Info</button>
+      <a class="ui-pill" href="index.html">Back Home</a>
+    </div>
+    <div class="topbar-right">
+      <button class="ui-pill icon" id="view-btn" onclick="toggleView()" aria-label="Switch view">
+        <svg class="icon-grid" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <svg class="icon-list" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>
+      </button>
+      <button class="ui-pill icon" id="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark mode">
+        <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════
+       PROJECT INFO PANEL
+       ─ CHANGE: title, links, description, credits.
+         Projects with awards get a second box (see the Awards example below).
+  ═══════════════════════════════════════════ -->
+  <aside class="info" id="info" aria-label="Project Info">
+    <div class="info-head">
+      <span class="info-label">Project Info</span>
+      <button class="info-close" onclick="closeInfo()" aria-label="Close">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/></svg>
+      </button>
+    </div>
+
+    <h1 class="info-title">Insomnia Cookies</h1>
+
+    <div class="info-body">
+      <div class="info-text">
+        <p>TEXTO PENDIENTE</p>
+      </div>
+    </div>
+  </aside>
+
+  <div class="site">
+
+    <!-- ═══════════════════════════════════════════
+         MEDIA
+         ─ full  = across the page · half = two side by side
+         ─ aspect-ratio = the image's own proportions (pairs share one)
+         ─ images: srcset = small grid version (720w) + big scroll version
+         ─ videos: data-src = full video (scroll view), data-preview = light loop (modular view)
+         ─ sound: press-play video with sound in the scroll view
+    ═══════════════════════════════════════════ -->
+    <main class="media">
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2160;">
+        <img src="images/insomnia/00.jpg" srcset="images/insomnia/thumb/00.jpg 720w, images/insomnia/00.jpg 2560w" sizes="100vw" alt="" decoding="async">
+      </figure>
+
+      <figure class="m full sound" style="aspect-ratio: 1920 / 1080;">
+        <video playsinline preload="none" poster="images/insomnia/01.jpg" data-poster="images/insomnia/01.jpg" data-thumb="images/insomnia/thumb/01.jpg" data-src="images/insomnia/01.mp4" data-preview="images/insomnia/preview/01.mp4"></video>
+        <span class="play" aria-hidden="true"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="rgba(0,0,0,0.4)"/><polygon points="19,14 37,24 19,34" fill="white"/></svg></span>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 7680 / 4320;">
+        <img src="images/insomnia/02.jpg" srcset="images/insomnia/thumb/02.jpg 720w, images/insomnia/02.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/03.jpg" data-thumb="images/insomnia/thumb/03.jpg" data-src="images/insomnia/03.mp4" data-preview="images/insomnia/preview/03.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3838 / 2158;">
+        <img src="images/insomnia/05.jpg" srcset="images/insomnia/thumb/05.jpg 720w, images/insomnia/05.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 866 / 1000;">
+        <img src="images/insomnia/06.jpg" srcset="images/insomnia/thumb/06.jpg 720w, images/insomnia/06.jpg 1884w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 866 / 1000;">
+        <img src="images/insomnia/07.jpg" srcset="images/insomnia/thumb/07.jpg 720w, images/insomnia/07.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2160;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/08.jpg" data-thumb="images/insomnia/thumb/08.jpg" data-src="images/insomnia/08.mp4" data-preview="images/insomnia/preview/08.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2160;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/09.jpg" data-thumb="images/insomnia/thumb/09.jpg" data-src="images/insomnia/09.mp4" data-preview="images/insomnia/preview/09.mp4"></video>
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/10.jpg" srcset="images/insomnia/thumb/10.jpg 720w, images/insomnia/10.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/11.jpg" srcset="images/insomnia/thumb/11.jpg 720w, images/insomnia/11.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/12.jpg" data-thumb="images/insomnia/thumb/12.jpg" data-src="images/insomnia/12.mp4" data-preview="images/insomnia/preview/12.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2158;">
+        <img src="images/insomnia/13.jpg" srcset="images/insomnia/thumb/13.jpg 720w, images/insomnia/13.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 867 / 1000;">
+        <img src="images/insomnia/14.jpg" srcset="images/insomnia/thumb/14.jpg 720w, images/insomnia/14.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 867 / 1000;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/15.jpg" data-thumb="images/insomnia/thumb/15.jpg" data-src="images/insomnia/15.mp4" data-preview="images/insomnia/preview/15.mp4"></video>
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 866 / 1000;">
+        <img src="images/insomnia/16.jpg" srcset="images/insomnia/thumb/16.jpg 720w, images/insomnia/16.jpg 1886w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 866 / 1000;">
+        <img src="images/insomnia/17.jpg" srcset="images/insomnia/thumb/17.jpg 720w, images/insomnia/17.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/18.jpg" data-thumb="images/insomnia/thumb/18.jpg" data-src="images/insomnia/18.mp4" data-preview="images/insomnia/preview/18.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3838 / 2157;">
+        <img src="images/insomnia/19.jpg" srcset="images/insomnia/thumb/19.jpg 720w, images/insomnia/19.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/20.jpg" srcset="images/insomnia/thumb/20.jpg 720w, images/insomnia/20.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/21.jpg" srcset="images/insomnia/thumb/21.jpg 720w, images/insomnia/21.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2158;">
+        <img src="images/insomnia/22.jpg" srcset="images/insomnia/thumb/22.jpg 720w, images/insomnia/22.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m third" style="aspect-ratio: 864 / 1000;">
+        <img src="images/insomnia/23.jpg" srcset="images/insomnia/thumb/23.jpg 720w, images/insomnia/23.jpg 1890w" sizes="(max-width: 768px) 100vw, 33vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m third" style="aspect-ratio: 864 / 1000;">
+        <img src="images/insomnia/24.jpg" srcset="images/insomnia/thumb/24.jpg 720w, images/insomnia/24.jpg 1890w" sizes="(max-width: 768px) 100vw, 33vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m third" style="aspect-ratio: 864 / 1000;">
+        <img src="images/insomnia/25.jpg" srcset="images/insomnia/thumb/25.jpg 720w, images/insomnia/25.jpg 1870w" sizes="(max-width: 768px) 100vw, 33vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3849 / 2164;">
+        <img src="images/insomnia/26.jpg" srcset="images/insomnia/thumb/26.jpg 720w, images/insomnia/26.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 5670 / 6543;">
+        <img src="images/insomnia/27.jpg" srcset="images/insomnia/thumb/27.jpg 720w, images/insomnia/27.jpg 2560w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 5670 / 6543;">
+        <img src="images/insomnia/28.jpg" srcset="images/insomnia/thumb/28.jpg 720w, images/insomnia/28.jpg 2560w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3838 / 2157;">
+        <img src="images/insomnia/29.jpg" srcset="images/insomnia/thumb/29.jpg 720w, images/insomnia/29.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/30.jpg" data-thumb="images/insomnia/thumb/30.jpg" data-src="images/insomnia/30.mp4" data-preview="images/insomnia/preview/30.mp4"></video>
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/31.jpg" srcset="images/insomnia/thumb/31.jpg 720w, images/insomnia/31.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/32.jpg" srcset="images/insomnia/thumb/32.jpg 720w, images/insomnia/32.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2158;">
+        <img src="images/insomnia/33.jpg" srcset="images/insomnia/thumb/33.jpg 720w, images/insomnia/33.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 867 / 1000;">
+        <img src="images/insomnia/34.jpg" srcset="images/insomnia/thumb/34.jpg 720w, images/insomnia/34.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 867 / 1000;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/35.jpg" data-thumb="images/insomnia/thumb/35.jpg" data-src="images/insomnia/35.mp4" data-preview="images/insomnia/preview/35.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/36.jpg" data-thumb="images/insomnia/thumb/36.jpg" data-src="images/insomnia/36.mp4" data-preview="images/insomnia/preview/36.mp4"></video>
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2158;">
+        <img src="images/insomnia/37.jpg" srcset="images/insomnia/thumb/37.jpg 720w, images/insomnia/37.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 3840 / 2158;">
+        <img src="images/insomnia/38.jpg" srcset="images/insomnia/thumb/38.jpg 720w, images/insomnia/38.jpg 2560w" sizes="100vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/39.jpg" srcset="images/insomnia/thumb/39.jpg 720w, images/insomnia/39.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m half" style="aspect-ratio: 1890 / 2181;">
+        <img src="images/insomnia/40.jpg" srcset="images/insomnia/thumb/40.jpg 720w, images/insomnia/40.jpg 1890w" sizes="(max-width: 768px) 100vw, 50vw" alt="" loading="lazy" decoding="async">
+      </figure>
+
+      <figure class="m full" style="aspect-ratio: 1920 / 1080;">
+        <video muted loop playsinline preload="none" poster="images/insomnia/thumb/41.jpg" data-thumb="images/insomnia/thumb/41.jpg" data-src="images/insomnia/41.mp4" data-preview="images/insomnia/preview/41.mp4"></video>
+      </figure>
+
+    </main>
+
+    <!-- ═══════════════════ FOOTER — CHANGE the neighbouring projects ═══════════════════ -->
+
+  </div>
+
+  <script>
+    const root    = document.documentElement;
+    const info    = document.getElementById('info');
+    const infoBtn = document.getElementById('info-btn');
+    const items   = Array.from(document.querySelectorAll('.m'));
+    const videos  = items.map(m => m.querySelector('video')).filter(Boolean);
+
+    const isGrid = () => root.classList.contains('view-grid');
+    const onScreen = (r, margin = 0) => r.width > 0 && r.bottom > 2 - margin && r.top < innerHeight - 2 + margin;
+
+    // ── Modular view columns ──────────────────────────────
+    // Long projects: ~230px tiles, the same count with the panel open.
+    // Short projects: as few columns as still fit the screen, so the tiles
+    // grow into the empty space below (nothing is cropped).
+    const media  = document.querySelector('.media');
+    const setCols = n => root.style.setProperty('--cols', n);
+    const pad = () => parseFloat(getComputedStyle(document.body).paddingLeft);
+    function siteWidth(open) {
+      const w = document.documentElement.clientWidth - 2 * pad();
+      return open && !matchMedia('(max-width: 768px)').matches ? w - info.offsetWidth : w;
+    }
+    function gridCols(open = root.classList.contains('info-open')) {
+      const most = Math.max(2, Math.min(7, Math.floor((siteWidth(false) + 8) / 238)));
+      if (!isGrid()) return most;
+      const room = innerHeight - 2 * pad(), y = window.scrollY;
+      let n = most;
+      media.style.width = siteWidth(open) + 'px';     // measured at the width it will have
+      for (let c = Math.min(3, most); c < most; c++) {
+        setCols(c);
+        if (media.offsetHeight <= room) { n = c; break; }
+      }
+      media.style.width = '';
+      setCols(n);
+      if (window.scrollY !== y) window.scrollTo(0, y);
+      return n;
+    }
+
+    // Images pick the small or the big file from the size they are shown at.
+    // Mosaic: all the (small) tiles load at once · scroll view: big files load as you get to them.
+    const lazyImgs = new Set(items.map(m => m.querySelector('img[loading="lazy"]')).filter(Boolean));
+    function updateSizes() {
+      const grid = isGrid();
+      const widths = items.map(m => Math.ceil(m.getBoundingClientRect().width));
+      items.forEach((m, i) => {
+        const img = m.querySelector('img');
+        if (!img) return;
+        const w = widths[i];
+        if (!grid && lazyImgs.has(img)) img.loading = 'lazy';
+        if (w) img.sizes = w + 'px';
+        if (grid) img.loading = 'eager';
+      });
+    }
+
+    let resizeTimer = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        setCols(gridCols());
+        updateSizes();
+        syncVideos();
+      }, 150);
+    });
+
+    // ── Videos: play only what is on screen ───────────────
+    // scroll view → full video · modular view → light preview loop
+    function syncVideo(v) {
+      const fig = v.parentElement;
+      const grid = isGrid();
+      const poster = grid ? v.dataset.thumb : (v.dataset.poster || v.dataset.thumb);
+      if (v.getAttribute('poster') !== poster) v.setAttribute('poster', poster);
+      if (root.classList.contains('vt')) return;   // nothing loads or plays while the images move
+
+      if (fig.classList.contains('sound') && !grid) {
+        // press-play video: shows its poster until clicked
+        if (v.getAttribute('src') === v.dataset.preview) { v.removeAttribute('src'); v.load(); }
+        if (!onScreen(v.getBoundingClientRect()) && !v.paused) { v.pause(); fig.classList.remove('playing'); }
+        return;
+      }
+      if (!onScreen(v.getBoundingClientRect(), 200)) { if (!v.paused) v.pause(); return; }
+      const src = grid ? v.dataset.preview : v.dataset.src;
+      if (v.getAttribute('src') !== src) {
+        fig.classList.remove('playing');
+        v.muted = true;
+        v.loop = true;
+        v.src = src;
+      }
+      if (v.paused) v.play().catch(() => {});
+    }
+    const syncVideos = () => videos.forEach(syncVideo);
+    const videoObserver = new IntersectionObserver(
+      entries => entries.forEach(e => syncVideo(e.target)),
+      { rootMargin: '200px 0px' }
+    );
+    videos.forEach(v => videoObserver.observe(v));
+
+    // ── Project Info panel ────────────────────────────────
+    // In the mosaic the panel can change the number of columns: the tiles then
+    // glide from where they were to their new place, at the panel's pace.
+    const site = document.querySelector('.site');
+    let glides = [];
+    function setInfo(open) {
+      const grid = isGrid() && !root.classList.contains('vt');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const els = items;
+      const first = grid ? els.map(el => el.getBoundingClientRect()) : [];
+      const was = root.style.getPropertyValue('--cols');
+      const glide = grid && !reduce && (String(gridCols(open)) !== was || glides.length > 0);
+      glides.forEach(a => a.cancel());
+      glides = [];
+      if (glide) site.style.transition = 'none';
+      root.classList.toggle('info-open', open);
+      infoBtn.setAttribute('aria-expanded', String(open));
+      if (glide) {
+        const last = els.map(el => el.getBoundingClientRect());
+        site.style.transition = '';
+        const dur = parseFloat(getComputedStyle(root).getPropertyValue('--dur')) * 1000 || 550;
+        els.forEach((el, i) => {
+          const a = first[i], b = last[i];
+          if (!b.width || (!onScreen(a) && !onScreen(b))) return;
+          glides.push(el.animate([
+            { transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` },
+            { transformOrigin: '0 0', transform: 'none' }
+          ], { duration: dur, easing: VT_EASE }));
+        });
+        const mine = glides;
+        Promise.all(mine.map(a => a.finished)).then(() => { if (glides === mine) glides = []; }, () => {});
+      }
+      setTimeout(() => { updateSizes(); syncVideos(); }, 600);
+    }
+    function openInfo() {
+      setInfo(true);
+      info.querySelector('.info-close').focus({ preventScroll: true });
+    }
+    function closeInfo() {
+      setInfo(false);
+      infoBtn.focus({ preventScroll: true });
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && root.classList.contains('info-open')) closeInfo();
+    });
+
+    // ── Scroll ⇄ modular view ─────────────────────────────
+    // The image you open grows into its new place (or shrinks into its tile).
+    // · its neighbours in the scroll view unfold from behind it (or fold back behind it)
+    // · the other tiles are pushed out of the frame (or pulled in) at its pace, without growing
+    // No fades and no image passing over another. Same curve as the panel.
+    const vtStyle = document.head.appendChild(document.createElement('style'));
+    const VT_MS = 650, VT_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'; // keep in sync with the ::view-transition CSS
+
+    const frame  = r => ({ transform: `matrix(1, 0, 0, 1, ${r.left}, ${r.top})`, width: r.width + 'px', height: r.height + 'px' });
+    const center = r => [r.left + r.width / 2, r.top + r.height / 2];
+    const rectAt = (cx, cy, w, h) => new DOMRect(cx - w / 2, cy - h / 2, w, h);
+    const hitsFrame = r => r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+
+    // r slid straight away from (ax, ay) until it is just out of the frame
+    function outOfFrame(r, ax, ay) {
+      const [cx, cy] = center(r);
+      let dx = cx - ax, dy = cy - ay;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      const m = 24, ts = [];
+      if (dx >  0.01) ts.push((innerWidth - r.left + m) / dx);
+      if (dx < -0.01) ts.push((r.right + m) / -dx);
+      if (dy >  0.01) ts.push((innerHeight - r.top + m) / dy);
+      if (dy < -0.01) ts.push((r.bottom + m) / -dy);
+      const t = ts.length ? Math.min(...ts) : 0;
+      return new DOMRect(r.left + dx * t, r.top + dy * t, r.width, r.height);
+    }
+
+    // w×h fitted inside box, centred
+    function fitIn(w, h, box) {
+      const k = Math.min(box.width / w, box.height / h);
+      const [x, y] = center(box);
+      return rectAt(x, y, w * k, h * k);
+    }
+
+    // anchor = index of the image that grows (scroll view) or shrinks (mosaic)
+    function morph(update, anchor) {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!document.startViewTransition || reduce) { update(); afterMorph(); return; }
+
+      root.classList.add('vt');
+      videos.forEach(v => { if (!v.paused) v.pause(); });
+      stopFilms();
+      const toList = isGrid();
+      const before = items.map(m => m.getBoundingClientRect());
+      const was = new Set();
+      before.forEach((r, i) => { if (onScreen(r) || i === anchor) was.add(i); });
+      was.forEach(i => { items[i].style.viewTransitionName = (i === anchor ? 'm-' : 'o-') + i; });
+      info.style.viewTransitionName = 'info';
+
+      const moves = [];
+      const t = document.startViewTransition(() => {
+        update();
+        updateSizes();
+        const after = items.map(m => m.getBoundingClientRect());
+        const tile = toList ? before[anchor] : after[anchor];  // the anchor in the mosaic
+        const big  = toList ? after[anchor]  : before[anchor]; // the anchor in the scroll view
+        const k = big.width / (tile.width || 1);
+        const [gx, gy] = center(tile), [lx, ly] = center(big);
+
+        // where a mosaic tile goes: away from the anchor at its pace, then out of the frame
+        const pushed = r => {
+          const [x, y] = center(r);
+          const p = rectAt(lx + (x - gx) * k, ly + (y - gy) * k, r.width, r.height);
+          return hitsFrame(p) ? outOfFrame(p, lx, ly) : p;
+        };
+        // where a scroll-view neighbour hides: behind the anchor tile
+        const folded = r => fitIn(r.width, r.height, tile);
+
+        const css = [`::view-transition-group(m-${anchor}) { z-index: 3; }`];
+        // shrinking into the mosaic: use the sharp big picture, not the tile stretched up
+        if (!toList) css.push(`::view-transition-old(m-${anchor}) { opacity: 1; }`,
+                              `::view-transition-new(m-${anchor}) { opacity: 0; }`);
+        was.forEach(i => {
+          if (i === anchor) return;
+          const r = before[i];
+          css.push(`::view-transition-old(o-${i}) { opacity: 1; }`,
+                   `::view-transition-group(o-${i}) { z-index: ${toList ? 1 : 2}; }`);
+          moves.push(['o-' + i, r, toList ? pushed(r) : folded(r)]);
+        });
+        items.forEach((m, i) => {
+          if (i === anchor) return;
+          m.style.viewTransitionName = 'none';
+          if (!onScreen(after[i])) return;
+          const r = after[i];
+          m.style.viewTransitionName = 'n-' + i;
+          css.push(`::view-transition-group(n-${i}) { z-index: ${toList ? 2 : 1}; }`);
+          moves.push(['n-' + i, toList ? folded(r) : pushed(r), r]);
+        });
+        vtStyle.textContent = css.join('\n');
+      });
+
+      let anims = [];
+      t.ready.then(() => {
+        anims = moves.map(([name, a, b]) => root.animate([frame(a), frame(b)], {
+          duration: VT_MS, easing: VT_EASE, fill: 'both', pseudoElement: `::view-transition-group(${name})`
+        }));
+      }).catch(() => {});
+      t.finished.finally(() => {
+        anims.forEach(a => a.cancel());
+        root.classList.remove('vt');
+        items.forEach(m => { m.style.viewTransitionName = ''; });
+        info.style.viewTransitionName = '';
+        vtStyle.textContent = '';
+        afterMorph();
+      });
+    }
+    function afterMorph() { updateSizes(); syncVideos(); }
+
+    // the image filling most of the screen, or the first one you see in the mosaic
+    function currentItem() {
+      let best = 0, bestArea = -1;
+      items.forEach((m, i) => {
+        const r = m.getBoundingClientRect();
+        const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+        const area = h > 0 ? h * r.width : 0;
+        if (area > bestArea + 1) { best = i; bestArea = area; }
+      });
+      return best;
+    }
+    function firstVisible() {
+      const i = items.findIndex(m => {
+        const r = m.getBoundingClientRect();
+        return r.width > 0 && r.top >= -r.height / 2 && r.top < innerHeight - r.height / 2;
+      });
+      return i >= 0 ? i : currentItem();
+    }
+
+    // Before a tile opens: its big file (and the next two) ready and decoded,
+    // 0.3 s at most, so it grows sharp instead of stretching the small one.
+    const warmed = new Set();
+    function warm(i) {
+      const jobs = [];
+      for (let j = i; j < Math.min(items.length, i + 3); j++) {
+        const m = items[j], img = m.querySelector('img'), v = m.querySelector('video');
+        const url = img ? img.getAttribute('src') : (v && m.classList.contains('sound') ? v.dataset.poster : null);
+        if (url && !warmed.has(url)) {
+          warmed.add(url);
+          const pre = new Image();
+          pre.src = url;
+          if (pre.decode) jobs.push(pre.decode().catch(() => {}));
+        }
+      }
+      return jobs;
+    }
+    function ready(i) {
+      const jobs = warm(i);
+      const m = items[i], v = m.querySelector('video');
+      if (v && m.classList.contains('sound')) {
+        jobs.push(Promise.all(jobs).then(() => {          // shows its big poster
+          if (v.hasAttribute('src')) { v.removeAttribute('src'); v.load(); }
+          v.setAttribute('poster', v.dataset.poster);
+        }));
+      } else if (v && v.getAttribute('src') !== v.dataset.src) {   // first frame of the full video
+        v.muted = true; v.loop = true;
+        v.src = v.dataset.src;
+        jobs.push(new Promise(r => {
+          v.addEventListener('loadeddata', r, { once: true });
+          v.addEventListener('error', r, { once: true });
+        }));
+      }
+      return Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 300))]);
+    }
+    let opening = false;
+    function showList(i) {
+      if (opening) return;
+      opening = true;
+      ready(i).then(() => { opening = false; openList(i); });
+    }
+    function openList(i) {
+      morph(() => {
+        root.classList.remove('view-grid');
+        const r = items[i].getBoundingClientRect();
+        window.scrollTo(0, window.scrollY + r.top - parseFloat(getComputedStyle(document.body).paddingTop));
+      }, i);
+    }
+    function showGrid(i) {
+      morph(() => {
+        root.classList.add('view-grid');
+        gridCols();
+        const r = items[i].getBoundingClientRect();
+        window.scrollTo(0, window.scrollY + r.top + r.height / 2 - innerHeight / 2);
+      }, i);
+    }
+    function toggleView() {
+      if (isGrid()) showList(firstVisible());
+      else showGrid(currentItem());
+    }
+
+    // ── Film on YouTube: the player loads only when you press play ──
+    function playFilm(m) {
+      if (m.querySelector('iframe')) return;
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + m.dataset.yt + '?autoplay=1&rel=0&playsinline=1';
+      f.title = m.querySelector('img').alt || 'Video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      m.appendChild(f);
+      m.classList.add('playing');
+    }
+    function stopFilms() {
+      items.forEach(m => {
+        const f = m.querySelector('iframe');
+        if (f) { f.remove(); m.classList.remove('playing'); }
+      });
+    }
+
+    // ── Clicks on the images ──────────────────────────────
+    items.forEach((m, i) => {
+      m.addEventListener('pointerenter', () => { if (isGrid()) warm(i); });
+      m.addEventListener('click', () => {
+        if (root.classList.contains('vt')) return;
+        if (isGrid()) { showList(i); return; }   // a tile opens the scroll view right there
+        if (m.dataset.yt) { playFilm(m); return; }
+        if (!m.classList.contains('sound')) return;
+        const v = m.querySelector('video');
+        if (v.paused) {
+          if (v.getAttribute('src') !== v.dataset.src) v.src = v.dataset.src;
+          v.muted = false;
+          v.loop = false;
+          v.play().catch(() => {});
+          m.classList.add('playing');
+        } else {
+          v.pause();
+          m.classList.remove('playing');
+        }
+      });
+      const v = m.querySelector('video');
+      if (v) v.addEventListener('ended', () => m.classList.remove('playing'));
+    });
+
+    // ── Dark mode ─────────────────────────────────────────
+    // Page, panel and buttons change together: one cross-fade of the whole
+    // page (View Transitions), or an instant switch where that isn't supported.
+    let themeRuns = 0;
+    function toggleTheme() {
+      const apply = () => {
+        const dark = root.classList.toggle('dark-mode');
+        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+      };
+      const done = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (--themeRuns === 0) root.classList.remove('theme-switch');
+      }));
+      themeRuns++;
+      root.classList.add('theme-switch');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!document.startViewTransition || reduce || root.classList.contains('vt')) { apply(); done(); return; }
+      document.startViewTransition(apply).finished.finally(done);
+    }
+
+    // ── Mosaic thumbnails ready before the first switch (small files, ~1.7 MB in all) ──
+    function preloadThumbs() {
+      items.forEach(m => {
+        const img = m.querySelector('img'), v = m.querySelector('video');
+        if (!img && !v) return;   // embedded film
+        const src = img ? img.srcset.split(',')[0].trim().split(' ')[0] : v.dataset.thumb;
+        const pre = new Image();
+        pre.src = src;
+        if (pre.decode) pre.decode().catch(() => {});
+      });
+    }
+    window.addEventListener('load', () => {
+      (window.requestIdleCallback || (cb => setTimeout(cb, 1500)))(preloadThumbs);
+    });
+
+    // ── Start ─────────────────────────────────────────────
+    function measurePills() { root.style.setProperty('--info-w', infoBtn.offsetWidth + 'px'); }
+    measurePills();
+    if (document.fonts) document.fonts.ready.then(measurePills);
+    setCols(gridCols());
+    updateSizes();
+  </script>
+</body>
+</html>
