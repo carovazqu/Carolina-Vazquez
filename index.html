@@ -16,6 +16,20 @@
   <meta name="twitter:description" content="Carolina Vázquez is a Designer and Art Director at &amp;Walsh. Portfolio of brand identity, campaigns, and art direction.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Carolina Vázquez</title>
+  <script>
+    try {
+      if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark-mode');
+      if (localStorage.getItem('view') === 'grid') document.documentElement.classList.add('view-grid');
+      // Intro video only on the first visit of the session (not when coming back from a project)
+      if (!sessionStorage.getItem('introSeen')) document.documentElement.classList.add('show-intro');
+    } catch (e) {}
+    // Modular grid layout picked by the shape of the free space (kept in sync by layoutMode() below)
+    (function () {
+      var w = innerWidth, a = (w - 16) / (innerHeight - 16);
+      if (w <= 768 || a < 1.45) document.documentElement.classList.add('grid-stack');
+      else if (a < 1.82) document.documentElement.classList.add('grid-compact');
+    })();
+  </script>
   <style>
 
     /* ═══════════════════════════════════════════
@@ -27,10 +41,9 @@
       font-weight: 400;
     }
     @font-face {
-      font-family: 'SF Pro Condensed';
-      src: local('SF Pro Display Condensed Black'), local('SFProDisplay-CondensedBlack'), local('.SFNSDisplayCondensed-Black');
-      font-weight: 900;
-      font-stretch: condensed;
+      font-family: 'SF Pro Display';
+      src: local('SF Pro Display Bold'), local('SFProDisplay-Bold'), local('.SFNSDisplay-Bold');
+      font-weight: 700;
     }
     @font-face {
       font-family: 'SF Pro Text';
@@ -39,812 +52,796 @@
     }
 
     /* ═══════════════════════════════════════════
-       RESET & TOKENS
+       TOKENS
     ═══════════════════════════════════════════ */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:        #ffffff;
-      --card:      var(--bg);
-      --dark:      #1e1e1e;
-      --pill-bg:   #f4f4f4;
-      --pill-text: #1e1e1e;
-      --bio-text:  #1e1e1e;
+      --bg:          #ffffff;
+      --text:        #1e1e1e;
+      --pill-bg:     #f4f4f4;
+      --pill-hover:  #e8e8e8;
+      --glass:       rgba(255, 255, 255, 0.78);
+      --glass-hover: rgba(255, 255, 255, 0.95);
+      --footer-text: #939393;
+
       --font:      'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      --font-text: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
 
       --pill-size: 14px;
-      /* Text scales only when panel starts shrinking (viewport < 1030px) */
-      --heading:   clamp(28px, calc(7.7vw - 19px), 60px);
-      --body-size: clamp(16px, calc(2.8vw - 7px),  22px);
-      --body-lead: clamp(22px, calc(3.3vw - 8px),  26px);
+      --pill-h:    33px;
+      --r-card:    12px;
+      --r-pill:    8px;
+      --gap:       8px;
+      --inset:     24px;
+      --side-w:    clamp(340px, 25vw, 460px);  /* Figma Frame 5 — same in list and grid view */
+      --ease:      cubic-bezier(0.65, 0, 0.35, 1);
+      --dur:       0.55s;
 
-      --r-card: 12px;
-      --r-pill: 8px;       /* rounded rectangle, not full pill */
-      --gap:    8px;
+      --content-w: calc(100vw - 2 * var(--gap));
+    }
+
+    html.dark-mode {
+      --bg:          #000000;
+      --text:        #e8e8e8;
+      --pill-bg:     #1a1a1a;
+      --pill-hover:  #2a2a2a;
+      --glass:       rgba(26, 26, 26, 0.72);
+      --glass-hover: rgba(42, 42, 42, 0.9);
     }
 
     html, body {
       background: var(--bg);
-      color: var(--dark);
+      color: var(--text);
       font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       transition: background-color 0.3s ease, color 0.3s ease;
     }
 
-    body { padding: 8px; }
+    body { padding: var(--gap); }
+
+    html.about-open { --content-w: calc(100vw - 2 * var(--gap) - var(--side-w)); }
+
+    .site {
+      transition: margin-left var(--dur) var(--ease);
+    }
+    html.about-open .site { margin-left: var(--side-w); }
 
     /* ═══════════════════════════════════════════
-       PROJECT GRID
+       PROJECT GRID — list view (default)
     ═══════════════════════════════════════════ */
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       gap: var(--gap);
-      margin-bottom: 0;
     }
 
     .card {
-      background: var(--card);
+      position: relative;
+      overflow: hidden;
+      background: var(--pill-bg);
       border-radius: var(--r-card);
       cursor: pointer;
-      position: relative;
-      height: calc((100vw - 16px) * 9 / 16 * 0.9);
+      height: calc(var(--content-w) * 9 / 16 * 0.9);
       display: flex;
       align-items: flex-end;
       padding: 18px 20px;
+      transition: height var(--dur) var(--ease);
     }
 
-    .card.full  { grid-column: 1 / -1; }
-    .card.half  { grid-column: span 1; }
-    .card.wide  { grid-column: span 2; }
+    .card.full   { grid-column: 1 / -1; }
+    .card.wide   { grid-column: span 2; }
     .card.narrow { grid-column: span 1; }
 
-    /* Label pill — hidden until hover, same size as bottom pills */
-    .card-label {
-      background: var(--pill-bg);
-      color: var(--pill-text);
-      border-radius: var(--r-pill);
-      padding: 8px 15px;
-      font-size: var(--pill-size);
-      font-weight: 400;
-      font-family: var(--font);
-      white-space: nowrap;
-      /* Hidden: instant cut via visibility, held at 96% scale */
-      visibility: hidden;
-      transform: scale(0.96);
-      transform-origin: bottom left;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .card:hover .card-label {
-      /* Snaps visible instantly, then subtle scale 0.96 → 1 */
-      visibility: visible;
-      transform: scale(1);
-    }
-
-    /* Card overflow clip for zoom effect */
-    .card { overflow: hidden; }
-
-    /* Background image wrapper — zooms independently on hover */
-    .card-bg {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center;
-      border-radius: var(--r-card);
-      z-index: 0;
-      transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-    }
-
-    /* Special project — blurred from CSS, upload crisp image */
-    .card-bg--blur {
-      filter: blur(40px);
-      transform: scale(1.08);
-    }
-
-
-    /* Video background inside card */
+    .card-bg,
     .card-video {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
       border-radius: var(--r-card);
       z-index: 0;
-      transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+    .card-bg    { background-size: cover; background-position: center; }
+    .card-video { object-fit: cover; }
+    .card:not([data-page]) { cursor: default; }
+
+    .card-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
     }
 
-    .card-label { position: relative; z-index: 1; }
+    .grid-only { display: none; }
+    html.view-grid .grid-only { display: block; }
+    html.view-grid .list-only { display: none; }
 
-    .card-lock {
-      position: absolute;
-      top: 18px;
-      right: 20px;
-      background: var(--pill-bg);
-      color: var(--pill-text);
-      border-radius: var(--r-pill);
-      padding: 8px 10px;
-      line-height: 0;
+    /* Frame 5 crops, shown when the grid area is less wide (About Me open, narrower window) */
+    .side-only { opacity: 0; transition: opacity var(--dur) var(--ease); }
+    html.grid-compact .side-only { opacity: 1; }
+
+    .card[data-project="Insomnia Cookies"] { background: #3b0055; }
+
+    .card[data-project="Bombas"] .card-video { object-position: 50% 0; }
+    html.view-grid .card[data-project="Bombas"] .card-video { object-position: 44% 0; }
+
+    .card-label {
+      position: relative;
       z-index: 1;
-    }
-
-
-    /* ═══════════════════════════════════════════
-       BOTTOM BAR
-    ═══════════════════════════════════════════ */
-    .bottom-bar {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 0;
-      z-index: 50;
-      align-items: center;
-    }
-
-    .pill {
-      background: var(--pill-bg);
-      color: var(--pill-text);
-      border: none;
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      color: var(--text);
       border-radius: var(--r-pill);
       padding: 8px 15px;
       font-size: var(--pill-size);
-      font-weight: 400;
-      font-family: var(--font);
-      cursor: pointer;
       white-space: nowrap;
-      overflow: hidden;
-      transition: background 0.2s ease;
-    }
-
-    .pill:hover { background: #e8e8e8; }
-
-    /* Ghost — invisible, holds flex space so Let's talk! can centre */
-    #ghost {
       visibility: hidden;
-      pointer-events: none;
-      overflow: hidden;
-      margin-right: var(--gap);
-      transition:
-        width        0.65s cubic-bezier(0.65, 0, 0.35, 1),
-        padding      0.65s cubic-bezier(0.65, 0, 0.35, 1),
-        margin-right 0.65s cubic-bezier(0.65, 0, 0.35, 1);
+      transform: scale(0.96);
+      transform-origin: bottom left;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    #ghost.morphing {
-      width: 0 !important;  /* !important overrides inline style set by JS */
-      padding-left: 0;
-      padding-right: 0;
-      margin-right: 0;
-    }
+    .card:hover .card-label { visibility: visible; transform: scale(1); }
 
     /* ═══════════════════════════════════════════
-       BIO PANEL  (= the Carolina pill)
-       One element. Never swapped. Never hidden.
+       PROJECT GRID — modular view (fits one screen)
     ═══════════════════════════════════════════ */
-    #panel {
-      position: fixed;
-      background: var(--pill-bg);
-      border-radius: var(--r-pill);
-      overflow: hidden;
-      opacity: 0;           /* JS sets 1 after positioning */
-      pointer-events: none;
-      z-index: 100;
-      backdrop-filter: blur(40px) saturate(160%);
-      -webkit-backdrop-filter: blur(40px) saturate(160%);
+    html.view-grid .grid {
+      grid-template-columns: 1.15fr 1fr 1.15fr 1fr;
+      grid-template-rows: repeat(12, 1fr);
+      height: calc(100vh - 2 * var(--gap));
+      height: calc(100dvh - 2 * var(--gap));
     }
-    #panel.glass { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 10px 40px rgba(0,0,0,0.08); }
-    body.dark-mode #panel.glass { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 10px 40px rgba(0,0,0,0.3); }
+    html.view-grid .card { height: auto; grid-column: auto; }
+    html.view-grid .card[data-project="Bombas"]              { grid-area: 1 / 1 / 9 / 2; }
+    html.view-grid .card[data-project="Insomnia Cookies"]    { grid-area: 9 / 1 / 13 / 2; }
+    html.view-grid .card[data-project="Elppa"]               { grid-area: 1 / 2 / 7 / 3; }
+    html.view-grid .card[data-project="Artois Probability"]  { grid-area: 7 / 2 / 13 / 3; }
+    html.view-grid .card[data-project="La Industria"]        { grid-area: 1 / 3 / 5 / 4; }
+    html.view-grid .card[data-project="Learning by helping"] { grid-area: 5 / 3 / 13 / 4; }
+    html.view-grid .card[data-project="Spil"]                { grid-area: 1 / 4 / 7 / 5; }
+    html.view-grid .card[data-project="Sudor"]               { grid-area: 7 / 4 / 13 / 5; }
 
-    /* Carolina text inside the pill */
-    #pill-text {
-      position: absolute;
-      inset: 0;
+    /* ═══════════════════════════════════════════
+       TOP BAR — About Me (left), view + theme (right)
+    ═══════════════════════════════════════════ */
+    .topbar {
+      position: fixed;
+      top: var(--inset);
+      left: var(--inset);
+      right: var(--inset);
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
+      pointer-events: none;
+      z-index: 60;
+    }
+    .topbar > * { pointer-events: auto; }
+    .topbar-right { display: flex; gap: var(--gap); }
+
+    .ui-pill {
+      height: var(--pill-h);
+      padding: 0 15px;
+      border: none;
+      border-radius: var(--r-pill);
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      color: var(--text);
       font-family: var(--font);
       font-size: var(--pill-size);
-      font-weight: 400;
-      color: var(--pill-text);
-      white-space: nowrap;
-      pointer-events: none;
-      transform: scale(0);
-    }
-
-    /* No animation — Carolina text cuts in cleanly */
-
-    /* Bio content */
-    #bio-content {
-      position: absolute;
-      inset: 0;
-      padding: 48px 52px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      gap: 20px;
-      overflow-y: auto;
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    }
-
-    #bio-content .bio-body {
-      margin-top: auto;
-    }
-
-    #bio-content.visible { opacity: 1; }
-
-    .bio-close {
-      position: absolute;
-      top: 22px;
-      right: 28px;
-      background: none;
-      border: none;
-      color: rgba(30,30,30,0.3);
-      font-size: 24px;
-      font-weight: 300;
-      line-height: 1;
       cursor: pointer;
-      padding: 4px 8px;
-      font-family: sans-serif;
-      transition: color 0.2s;
-    }
-    .bio-close:hover { color: var(--dark); }
-
-    .bio-heading {
-      font-family: 'SF Pro Condensed', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
-      font-size: var(--heading);
-      font-weight: 900;
-      font-stretch: condensed;
-      color: var(--bio-text);
-      line-height: 1.0;
-      letter-spacing: -0.01em;
-      max-width: 900px;
-    }
-
-    .bio-body {
-      font-family: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
-      font-size: var(--body-size);
-      line-height: var(--body-lead);
-      font-weight: 400;
-      color: var(--bio-text);
-      max-width: 820px;
-    }
-
-    .bio-cv-btn {
-      display: inline-block;
-      background: #ffffff;
-      color: var(--pill-text);
-      border: none;
-      border-radius: var(--r-pill);
-      padding: 8px 15px;
-      font-size: var(--pill-size);
-      font-weight: 400;
-      font-family: var(--font);
-      text-decoration: none;
       white-space: nowrap;
-      transition: background 0.2s ease;
+      transition: background-color 0.2s ease, opacity 0.3s ease;
     }
-    .bio-cv-btn:hover { background: #d6d6d6; }
-    body.dark-mode .bio-cv-btn { background: #2a2a2a; color: #e8e8e8; }
-    body.dark-mode .bio-cv-btn:hover { background: #3a3a3a; }
+    .ui-pill:hover { background: var(--glass-hover); }
+    .ui-pill.icon {
+      width: 35px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    .ui-pill svg { display: block; }
+
+    #about-btn { transition: background-color 0.2s ease, opacity 0.25s ease; }
+    html.about-open #about-btn { opacity: 0; pointer-events: none; }
+
+    .icon-grid, .icon-list, .icon-moon { display: none !important; }
+    html:not(.view-grid) .icon-grid { display: block !important; }
+    html.view-grid .icon-list       { display: block !important; }
+    html.dark-mode .icon-sun        { display: none !important; }
+    html.dark-mode .icon-moon       { display: block !important; }
 
     /* ═══════════════════════════════════════════
-       PASSWORD OVERLAY
+       ABOUT ME SIDEBAR
     ═══════════════════════════════════════════ */
-    .pw-overlay {
+    .about {
       position: fixed;
-      inset: 0;
-      background: rgba(255,255,255,0.6);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 200;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-    .pw-overlay.open { opacity: 1; pointer-events: all; }
-
-    .dialog {
-      background: #fff;
-      border-radius: 16px;
-      padding: 32px;
-      width: 320px;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: var(--side-w);
+      z-index: 70;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      box-shadow: 0 8px 40px rgba(0,0,0,0.1);
+      padding: var(--inset) 20px 28px var(--inset);
+      background: var(--bg);
+      overflow-y: auto;
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition:
+        transform var(--dur) var(--ease),
+        background-color 0.3s ease,
+        visibility 0s linear var(--dur);
     }
-    .dialog h3 { font-size: 18px; font-weight: 600; font-family: var(--font); }
-    .dialog p  { font-size: 14px; color: #666; font-family: var(--font); }
-    .dialog input {
-      border: 1.5px solid #e0e0e0;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 14px;
+    html.about-open .about {
+      transform: translateX(0);
+      visibility: visible;
+      transition:
+        transform var(--dur) var(--ease),
+        background-color 0.3s ease,
+        visibility 0s;
+    }
+
+    .about-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: var(--pill-h);
+    }
+    .about-label { font-size: var(--pill-size); }
+    .about-close {
+      width: 33px;
+      height: 33px;
+      margin-right: -9px;
+      border: none;
+      border-radius: var(--r-pill);
+      background: none;
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.2s ease;
+    }
+    .about-close:hover { background: var(--pill-bg); }
+
+    .about-title {
+      margin-top: 8px;
+      font-size: clamp(26px, 2.17vw, 36px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+    }
+
+    .about-foot { margin-top: auto; padding-top: 40px; }
+
+    .about-actions { display: flex; gap: var(--gap); }
+    .soft-pill {
+      display: inline-flex;
+      align-items: center;
+      height: var(--pill-h);
+      padding: 0 15px;
+      border-radius: var(--r-pill);
+      background: var(--pill-bg);
+      color: var(--text);
       font-family: var(--font);
-      outline: none;
-      transition: border-color 0.2s;
+      font-size: var(--pill-size);
+      text-decoration: none;
+      transition: background-color 0.2s ease;
     }
-    .dialog input:focus { border-color: var(--dark); }
-    .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
-    .btn-ghost {
-      background: none; border: 1.5px solid #e0e0e0; border-radius: 8px;
-      padding: 8px 16px; font-size: 14px; cursor: pointer; font-family: var(--font);
+    .soft-pill:hover { background: var(--pill-hover); }
+
+    .about-bio {
+      margin-top: 20px;
+      max-width: 420px;
+      font-family: var(--font-text);
+      font-size: 15px;
+      line-height: 1.4;
     }
-    .btn-dark {
-      background: var(--dark); color: #fff; border: none; border-radius: 8px;
-      padding: 8px 16px; font-size: 14px; cursor: pointer; font-family: var(--font);
-    }
-    .error-msg { color: #e44; font-size: 13px; font-family: var(--font); display: none; }
-    .error-msg.show { display: block; }
 
     /* ═══════════════════════════════════════════
        FOOTER PILLS (LinkedIn / Behance)
-       In normal flow — align with fixed bar at max scroll.
-       bottom: 24px fixed + body padding 8px → margin-bottom: 16px
     ═══════════════════════════════════════════ */
     .page-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 16px;
-      margin-bottom: 16px;
+      margin: 16px 0;
     }
-
     .footer-pill {
       background: var(--pill-bg);
-      color: #939393;
+      color: var(--footer-text);
       border-radius: var(--r-pill);
       padding: 8px 15px;
       font-size: var(--pill-size);
-      font-weight: 400;
-      font-family: var(--font);
       text-decoration: none;
       white-space: nowrap;
-      transition: background 0.2s ease;
+      transition: background-color 0.2s ease;
     }
-    .footer-pill:hover { background: #e8e8e8; }
-
-    /* ═══════════════════════════════════════════
-       DARK MODE
-    ═══════════════════════════════════════════ */
-    body.dark-mode {
-      --bg:        #000000;
-      --card:      #000000;
-      --pill-bg:   #1a1a1a;
-      --pill-text: #e8e8e8;
-      --bio-text:  #e8e8e8;
-      --dark:      #e8e8e8;
-    }
-
-    html:has(body.dark-mode) { background: #000000; }
-    body.dark-mode .pill:hover        { background: #2a2a2a; }
-    body.dark-mode .footer-pill:hover { background: #2a2a2a; }
-    body.dark-mode .bio-close         { color: rgba(232,232,232,0.35); }
-    body.dark-mode .bio-close:hover   { color: #e8e8e8; }
-
-    /* Theme toggle — smooth background transition on panel */
-    #panel.theme-transitioning {
-      transition: background-color 0.3s ease !important;
-    }
+    .footer-pill:hover { background: var(--pill-hover); }
 
     /* ═══════════════════════════════════════════
        RESPONSIVE
     ═══════════════════════════════════════════ */
     @media (max-width: 768px) {
-      body { padding: 6px 6px 90px; }
-      #bio-content { padding: 32px 24px; justify-content: flex-start; }
+      :root { --gap: 6px; --inset: 16px; --side-w: 100vw; }
+      html.about-open { --content-w: calc(100vw - 2 * var(--gap)); }
+      html.about-open .site { margin-left: 0; }
+      html.about-open body { overflow: hidden; }
+
       .grid { grid-template-columns: 1fr; }
-      .card.full,
-      .card.wide,
-      .card.narrow { grid-column: 1 / -1; }
-      .card { height: calc((100vw - 12px) * 9 / 16); }
-      .bottom-bar { gap: var(--gap); }
-      #ghost { margin-right: 0; }
-      #theme-btn { margin-left: 0 !important; }
+      .card.full, .card.wide, .card.narrow { grid-column: 1 / -1; }
+      .card { height: calc(var(--content-w) * 9 / 16); }
       .sudor-bg { background-image: url('images/sudor_mobile.jpg') !important; }
+
+      .about { padding: var(--inset) 20px 24px; }
+      .about-title { font-size: 30px; }
+    }
+
+    /* Modular view when the free space is square-ish or tall (phones, narrow windows,
+       About Me open on a small screen): 2-column mosaic keeping the Figma tile proportions */
+    html.view-grid.grid-stack .grid {
+      display: block;
+      column-count: 2;
+      column-gap: var(--gap);
+      height: auto;
+    }
+    html.view-grid.grid-stack .card {
+      height: auto;
+      margin-bottom: var(--gap);
+      -webkit-column-break-inside: avoid;
+      break-inside: avoid;
+    }
+    html.view-grid.grid-stack .card[data-project="Bombas"]              { aspect-ratio: 370 / 415; }
+    html.view-grid.grid-stack .card[data-project="Insomnia Cookies"]    { aspect-ratio: 370 / 250; }
+    html.view-grid.grid-stack .card[data-project="Artois Probability"]  { aspect-ratio: 320 / 347; }
+    html.view-grid.grid-stack .card[data-project="Elppa"]               { aspect-ratio: 320 / 326; }
+    html.view-grid.grid-stack .card[data-project="Learning by helping"] { aspect-ratio: 369 / 415; }
+    html.view-grid.grid-stack .card[data-project="La Industria"]        { aspect-ratio: 369 / 250; }
+    html.view-grid.grid-stack .card[data-project="Sudor"]               { aspect-ratio: 320 / 347; }
+    html.view-grid.grid-stack .card[data-project="Spil"]                { aspect-ratio: 320 / 326; }
+    html.grid-stack .side-only { display: none !important; }
+
+    /* ═══════════════════════════════════════════
+       INTRO — 3D "C" video on the first visit
+       (the C stays put; on the way out it rises 80px while the layer fades, like holalola.com)
+    ═══════════════════════════════════════════ */
+    .site-intro { display: none; }
+    html.show-intro body { overflow: hidden; }
+    html.show-intro .site-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      cursor: pointer;
+      transition: opacity 0.7s cubic-bezier(0.7, 0.2, 0.2, 1);
+    }
+    .site-intro video {
+      width: min(54vh, 100vw);       /* the C ends up ~43% of the screen height */
+      aspect-ratio: 1;
+      height: auto;
+      margin-bottom: 8vh;            /* sits slightly above centre, as in the reference */
+      transition:
+        transform 0.7s cubic-bezier(0.7, 0.2, 0.2, 1),
+        opacity 0.7s cubic-bezier(0.7, 0.2, 0.2, 1);
+    }
+    .site-intro.is-out       { opacity: 0; pointer-events: none; }
+    .site-intro.is-out video { opacity: 0; transform: translateY(-80px); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .site-intro video, .site-intro.is-out video { transform: none; }
+    }
+
+    /* ═══════════════════════════════════════════
+       LIST ⇄ GRID TRANSITION (View Transitions API)
+    ═══════════════════════════════════════════ */
+    .topbar { view-transition-name: topbar; }
+    html.vt .site, html.vt .card, html.vt .about, html.vt .side-only { transition: none !important; }
+
+    /* Same curve as the About Me panel. No fades: each card shows its final
+       image right away and only moves/resizes (re-cropping like About Me). */
+    ::view-transition-group(*) {
+      animation-duration: 0.65s;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      height: 100%;
+      object-fit: cover;
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-old(*)     { opacity: 0; }
+    ::view-transition-old(about) { opacity: 1; } /* keeps the panel visible while it slides out */
+    /* cards ending on screen get z-index 1 from JS; the UI always stays above them */
+    ::view-transition-group(topbar) { z-index: 2; }
+    ::view-transition-group(about)  { z-index: 3; }
+    ::view-transition-image-pair(*) { overflow: hidden; border-radius: var(--r-card); }
+    ::view-transition-image-pair(root),
+    ::view-transition-image-pair(topbar),
+    ::view-transition-image-pair(about) { overflow: visible; border-radius: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .site, .card, .about { transition: none !important; }
     }
 
   </style>
 </head>
 <body>
 
-  <!-- ═══════════════════ GRID ═══════════════════ -->
-  <main class="grid">
-
-    <!-- 1 — Bombas · full -->
-    <div class="card full" data-project="Bombas" data-page="bombas.html" style="cursor:pointer;">
-      <video preload="metadata" class="card-video" autoplay loop muted playsinline style="object-position: top;">
-        <source src="images/00.mp4" type="video/mp4">
-      </video>
-      <span class="card-label">Bombas</span>
-    </div>
-
-    <!-- 2 — Artois Probability · full -->
-    <div class="card full" data-project="Artois Probability" data-page="artois.html" style="cursor:pointer;">
-      <div class="card-bg" style="background-image: url('images/artois.jpg');"></div>
-      <span class="card-label">Artois Probability</span>
-    </div>
-
-    <!-- 3 — Elppa (wide) + Learning by Helping (narrow) -->
-    <div class="card wide" data-project="Elppa" data-page="elppa.html" style="cursor:pointer;">
-      <div class="card-bg" style="background-image: url('images/elppa.jpg');"></div>
-      <span class="card-label">Elppa</span>
-    </div>
-    <div class="card narrow" data-project="Learning by helping" data-page="learning.html" style="cursor:pointer;">
-      <video preload="metadata" class="card-video" autoplay loop muted playsinline style="inset: 0 -1px; width: calc(100% + 2px);">
-        <source src="images/learning_mobile.mp4" type="video/mp4" media="(max-width: 768px)">
-        <source src="images/learning.mp4" type="video/mp4">
-      </video>
-      <span class="card-label">Learning by helping</span>
-    </div>
-
-    <!-- 4 — La Industria · full -->
-    <div class="card full" data-project="La Industria" data-page="laindustria.html" style="cursor:pointer;">
-      <div class="card-bg" style="background-image: url('images/laindustria.jpg');"></div>
-      <span class="card-label">La Industria</span>
-    </div>
-
-    <!-- 5 — Sudor (narrow) + Spil (wide) -->
-    <div class="card narrow" data-project="Sudor" data-page="sudor.html" style="cursor:pointer;">
-      <div class="card-bg sudor-bg" style="background-image: url('images/sudor.jpg');"></div>
-      <span class="card-label">Sudor</span>
-    </div>
-    <div class="card wide" data-project="Spil" data-page="spil.html" style="cursor:pointer;">
-      <video preload="metadata" class="card-video" autoplay loop muted playsinline>
-        <source src="images/spil.mp4" type="video/mp4">
-      </video>
-      <span class="card-label">Spil</span>
-    </div>
-
-  </main>
-
-  <!-- ═══════════════════ FOOTER PILLS ═══════════════════ -->
-  <footer class="page-footer">
-    <a href="https://www.linkedin.com/in/carolina-vazquez-904959156/" class="footer-pill" target="_blank" rel="noopener">LinkedIn</a>
-    <a href="https://www.behance.net/carovazqu103d0" class="footer-pill" target="_blank" rel="noopener">Behance</a>
-  </footer>
-
-  <!-- ═══════════════════ BOTTOM BAR ═══════════════════ -->
-  <div class="bottom-bar">
-    <div class="pill" id="ghost" aria-hidden="true">About me</div>
-    <button class="pill" id="talk-btn" onclick="sendEmail()">Let's talk!</button>
-    <button class="pill" id="theme-btn" onclick="toggleTheme()" style="padding: 8px 10px; line-height:0; margin-left: var(--gap);">
-      <svg id="theme-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-      <svg id="theme-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
+  <!-- ═══════════════════ INTRO (first visit only) ═══════════════════ -->
+  <div class="site-intro" id="site-intro" aria-hidden="true">
+    <video muted playsinline preload="auto"></video>
   </div>
+  <script>
+    // start downloading the intro right away, only when it's going to be shown
+    if (document.documentElement.classList.contains('show-intro')) {
+      document.querySelector('#site-intro video').src = 'images/loading.mp4';
+    }
+  </script>
 
-
-  <!-- ═══════════════════ BIO PANEL (= the pill) ═══════════════════ -->
-  <div id="panel" onclick="onPanelClick(event)">
-    <div id="pill-text"><span>About me</span></div>
-    <div id="bio-content">
-      <button class="bio-close" onclick="closeBio()">×</button>
-      <div class="bio-heading">
-        Carolina Vázquez is a Designer and<br>
-        Art Director at &amp;Walsh.
-      </div>
-      <div>
-        <a href="CarolinaVazquez-Curriculum.png" download class="bio-cv-btn">Curriculum</a>
-      </div>
-      <div class="bio-body">
-        Argentinian Designer and Art Director based in Amsterdam, specializing in visual
-        identities and design systems. My background in advertising has shaped how I approach
-        every project, both creatively and strategically, with work recognized at Cannes Lions.
-        Currently leading projects and teams at &amp;Walsh.
-      </div>
+  <!-- ═══════════════════ TOP BAR ═══════════════════ -->
+  <header class="topbar">
+    <button class="ui-pill" id="about-btn" onclick="openAbout()" aria-controls="about" aria-expanded="false">About Me</button>
+    <div class="topbar-right">
+      <button class="ui-pill icon" id="view-btn" onclick="toggleView()" aria-label="Switch view">
+        <svg class="icon-grid" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <svg class="icon-list" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>
+      </button>
+      <button class="ui-pill icon" id="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark mode">
+        <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
     </div>
-  </div>
+  </header>
 
-
-  <!-- ═══════════════════ PASSWORD OVERLAY ═══════════════════ -->
-  <div class="pw-overlay" id="pw-overlay">
-    <div class="dialog">
-      <h3>Private Work</h3>
-      <p>This project is password protected.</p>
-      <input type="password" id="pw-input" placeholder="Enter password" />
-      <span class="error-msg" id="pw-error">Incorrect password. Please try again.</span>
-      <div class="dialog-btns">
-        <button class="btn-ghost" onclick="closePw()">Cancel</button>
-        <button class="btn-dark"  onclick="checkPw()">Enter</button>
-      </div>
+  <!-- ═══════════════════ ABOUT ME SIDEBAR ═══════════════════ -->
+  <aside class="about" id="about" aria-label="About Me">
+    <div class="about-head">
+      <span class="about-label">About Me</span>
+      <button class="about-close" onclick="closeAbout()" aria-label="Close">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/></svg>
+      </button>
     </div>
-  </div>
+    <h1 class="about-title">I’m Carolina Vázquez, Designer and Art Director currently working at &amp;Walsh.</h1>
+    <div class="about-foot">
+      <div class="about-actions">
+        <a class="soft-pill" href="CarolinaVazquez-Curriculum.png" download>Resume</a>
+        <a class="soft-pill" href="mailto:carovazqu13@gmail.com">Email</a>
+      </div>
+      <p class="about-bio">
+        Argentinian Designer and Art Director based in Amsterdam, specializing in visual identities
+        and design systems. My background in advertising has shaped how I approach every project,
+        both creatively and strategically, with work recognized at Cannes Lions. I’m currently
+        leading projects and teams at &amp;Walsh.
+      </p>
+    </div>
+  </aside>
 
+  <div class="site">
+
+    <!-- ═══════════════════ GRID ═══════════════════ -->
+    <main class="grid">
+
+      <div class="card full" data-project="Bombas" data-page="bombas.html">
+        <video preload="metadata" class="card-video" autoplay loop muted playsinline>
+          <source src="images/00.mp4" type="video/mp4">
+        </video>
+        <span class="card-label">Bombas</span>
+      </div>
+
+      <div class="card full" data-project="Insomnia Cookies">
+        <svg class="card-art list-only" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <image href="images/insomnia-type-wide.svg" width="3840" height="2160"/>
+          <image href="images/insomnia-cookie.png" x="840" y="0" width="2160" height="2160"/>
+        </svg>
+        <svg class="card-art grid-only" viewBox="0 0 370 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <image href="images/insomnia-type.svg" width="370" height="250"/>
+          <image href="images/insomnia-cookie.png" x="74" y="8" width="232.1" height="232.1"/>
+        </svg>
+        <span class="card-label">Insomnia Cookies</span>
+      </div>
+
+      <div class="card full" data-project="Artois Probability" data-page="artois.html">
+        <div class="card-bg list-only" style="background-image: url('images/artois.jpg');"></div>
+        <div class="card-bg grid-only" style="background-image: url('images/artois-grid.jpg');"></div>
+        <div class="card-bg grid-only side-only" style="background-image: url('images/artois-side.jpg');"></div>
+        <span class="card-label">Artois Probability</span>
+      </div>
+
+      <div class="card wide" data-project="Elppa" data-page="elppa.html">
+        <div class="card-bg list-only" style="background-image: url('images/elppa.jpg');"></div>
+        <div class="card-bg grid-only" style="background-image: url('images/elppa-grid.jpg');"></div>
+        <div class="card-bg grid-only side-only" style="background-image: url('images/elppa-side.jpg');"></div>
+        <span class="card-label">Elppa</span>
+      </div>
+      <div class="card narrow" data-project="Learning by helping" data-page="learning.html">
+        <video preload="metadata" class="card-video" autoplay loop muted playsinline style="inset: 0 -1px; width: calc(100% + 2px);">
+          <source src="images/learning_mobile.mp4" type="video/mp4" media="(max-width: 768px)">
+          <source src="images/learning.mp4" type="video/mp4">
+        </video>
+        <span class="card-label">Learning by helping</span>
+      </div>
+
+      <div class="card full" data-project="La Industria" data-page="laindustria.html">
+        <div class="card-bg list-only" style="background-image: url('images/laindustria.jpg');"></div>
+        <div class="card-bg grid-only" style="background-image: url('images/laindustria-grid.jpg');"></div>
+        <div class="card-bg grid-only side-only" style="background-image: url('images/laindustria-side.jpg');"></div>
+        <span class="card-label">La Industria</span>
+      </div>
+
+      <div class="card narrow" data-project="Sudor" data-page="sudor.html">
+        <div class="card-bg sudor-bg list-only" style="background-image: url('images/sudor.jpg');"></div>
+        <div class="card-bg grid-only" style="background-image: url('images/sudor-grid.jpg');"></div>
+        <span class="card-label">Sudor</span>
+      </div>
+      <div class="card wide" data-project="Spil" data-page="spil.html">
+        <video preload="metadata" class="card-video" autoplay loop muted playsinline>
+          <source src="images/spil.mp4" type="video/mp4">
+        </video>
+        <span class="card-label">Spil</span>
+      </div>
+
+    </main>
+
+    <!-- ═══════════════════ FOOTER PILLS ═══════════════════ -->
+    <footer class="page-footer">
+      <a href="https://www.linkedin.com/in/carolina-vazquez-904959156/" class="footer-pill" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://www.behance.net/carovazqu103d0" class="footer-pill" target="_blank" rel="noopener">Behance</a>
+    </footer>
+
+  </div>
 
   <script>
+    const root     = document.documentElement;
+    const about    = document.getElementById('about');
+    const aboutBtn = document.getElementById('about-btn');
 
-    // ── State ─────────────────────────────────────────────
-    let isOpen    = false;
-    let isClosing = false;
-    let pillRect  = null;
-
-    const EASE      = 'cubic-bezier(0.65, 0, 0.35, 1)';
-    const EASE_OPEN = 'cubic-bezier(0.34, 1.2, 0.64, 1)'; // spring for open
-    const DUR       = '0.55s';
-    const savedTheme = localStorage.getItem('theme');
-    let   PILL_BG   = savedTheme === 'dark' ? '#1a1a1a' : '#f4f4f4';
-    const glassBg   = () => isDark ? 'rgba(26,26,26,0.78)' : 'rgba(244,244,244,0.78)';
-    let   isDark    = savedTheme === 'dark';
-    if (isDark) {
-      document.body.classList.add('dark-mode');
-      document.getElementById('theme-sun').style.display  = 'none';
-      document.getElementById('theme-moon').style.display = 'block';
+    function store(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {}
     }
 
-    const panel      = document.getElementById('panel');
-    const ghost      = document.getElementById('ghost');
-    const bioContent = document.getElementById('bio-content');
-    const pillText   = document.getElementById('pill-text');
+    const cards = document.querySelectorAll('.card');
 
-    // ── Snap panel to ghost position ───────────────────────
-    function snapToGhost() {
-      const r = ghost.getBoundingClientRect();
-      panel.style.transition      = 'none';
-      panel.style.left            = r.left  + 'px';
-      panel.style.width           = r.width + 'px';
-      panel.style.height          = r.height + 'px';
-      panel.style.borderRadius    = '10px';
-      panel.style.backgroundColor = PILL_BG;
-      // On mobile use CSS bottom positioning — stable across iOS address bar show/hide
-      if (window.innerWidth <= 768) {
-        panel.style.top    = '';
-        panel.style.bottom = '24px';
-      } else {
-        panel.style.bottom = '';
-        panel.style.top    = r.top + 'px';
-      }
+    // ── Modular grid layout by shape of the free space ────
+    // wide (Frame 4 crops) · compact (Frame 5 crops) · stack (2-column mosaic, nothing cropped)
+    function layoutMode(aboutOpen) {
+      const w = window.innerWidth, h = window.innerHeight;
+      if (w <= 768) return 'grid-stack';
+      const side = aboutOpen ? about.getBoundingClientRect().width : 0;
+      const ratio = (w - 16 - side) / (h - 16);
+      return ratio < 1.45 ? 'grid-stack' : ratio < 1.82 ? 'grid-compact' : '';
     }
-
-    // ── Init after fonts load ──────────────────────────────
-    document.addEventListener('DOMContentLoaded', () => {
-      document.fonts.ready.then(() => {
-        snapToGhost();
-        panel.style.opacity       = '1';
-        panel.style.pointerEvents = 'all';
-        panel.style.cursor        = 'pointer';
-        pillText.style.transform  = 'scale(1)';
-      });
-    });
-
-    // Helper — calculates open panel dimensions for current window size
-    function calcOpenRect() {
-      const mobile = window.innerWidth <= 768;
-      return {
-        w:      mobile ? window.innerWidth         : Math.min(780, window.innerWidth - 250),
-        h:      mobile ? (window.innerHeight - 70) : Math.min(640, window.innerHeight - 200),
-        left:   mobile ? 0 : null,   // null = centred
-        top:    mobile ? 0 : null,
-        radius: mobile ? '0' : '20px'
-      };
+    function setLayoutMode(mode) {
+      root.classList.toggle('grid-stack', mode === 'grid-stack');
+      root.classList.toggle('grid-compact', mode === 'grid-compact');
     }
-
+    let resizeFrame = 0;
     window.addEventListener('resize', () => {
-      if (!isOpen && !isClosing) {
-        snapToGhost();
-      } else {
-        // Keep panel correctly sized and centred as window resizes
-        const r = calcOpenRect();
-        const left = r.left !== null ? r.left : (window.innerWidth  - r.w) / 2;
-        const top  = r.top  !== null ? r.top  : (window.innerHeight - r.h) / 2 - 30;
-        panel.style.transition   = 'none';
-        panel.style.left         = left   + 'px';
-        panel.style.top          = top    + 'px';
-        panel.style.width        = r.w    + 'px';
-        panel.style.height       = r.h    + 'px';
-        panel.style.borderRadius = r.radius;
-        // Update pillRect so close animation targets current ghost position
-        pillRect = ghost.getBoundingClientRect();
-      }
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => setLayoutMode(layoutMode(root.classList.contains('about-open'))));
     });
 
-    // ── Open ───────────────────────────────────────────────
-    function openBio() {
-      if (isOpen) return;
-      isOpen = true;
+    // ── About Me sidebar ──────────────────────────────────
+    function setAbout(open) {
+      const mode = layoutMode(open);
+      const update = () => { root.classList.toggle('about-open', open); setLayoutMode(mode); };
+      // If the grid has to switch to the mosaic, glide the cards there instead of jumping
+      const restack = root.classList.contains('view-grid') &&
+                      (mode === 'grid-stack') !== root.classList.contains('grid-stack');
+      if (restack) morph(update); else update();
+      aboutBtn.setAttribute('aria-expanded', String(open));
+    }
+    function openAbout() {
+      setAbout(true);
+      about.querySelector('.about-close').focus({ preventScroll: true });
+    }
+    function closeAbout() {
+      setAbout(false);
+      aboutBtn.focus({ preventScroll: true });
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && root.classList.contains('about-open')) closeAbout();
+    });
 
-      // Reset ghost to natural state before measuring —
-      // in case a previous close animation is still mid-flight
-      ghost.classList.remove('morphing');
-      ghost.style.width = '';
-      ghost.getBoundingClientRect(); // force reflow
+    // ── Animated layout changes (View Transitions API) ────
 
-      pillRect = ghost.getBoundingClientRect();
+    // Cards far off screen start/end just past the edge instead of thousands
+    // of px away, so every card glides into place at a calm speed.
+    function softenFarMoves(skip = []) {
+      const vh = window.innerHeight;
+      const squeeze = (y, h) =>
+        y > vh ? vh + (y - vh) * 0.2 :
+        y + h < 0 ? (y + h) * 0.2 - h : y;
 
-      // Reset pill text
-      pillText.classList.remove('entering');
-      pillText.style.transform = 'scale(0)';
+      document.getAnimations().forEach(a => {
+        try {
+          const fx = a.effect;
+          const pe = fx && fx.pseudoElement;
+          if (!pe || !pe.startsWith('::view-transition-group(card-')) return;
+          if (skip.includes(parseInt(pe.slice(29), 10))) return;  // kept cards follow their real path
+          const kf = fx.getKeyframes();
+          const first = kf[0], last = kf[kf.length - 1];
+          if (kf.length < 2 || !first.transform || !last.transform) return;
 
-      panel.style.pointerEvents = 'none';
-      panel.style.cursor        = 'default';
-
-      // Snap to ghost (ensure alignment); convert mobile bottom→top for animation
-      panel.style.transition      = 'none';
-      panel.style.bottom          = '';
-      panel.style.left            = pillRect.left   + 'px';
-      panel.style.top             = pillRect.top    + 'px';
-      panel.style.width           = pillRect.width  + 'px';
-      panel.style.height          = pillRect.height + 'px';
-      panel.style.borderRadius    = '10px';
-      panel.style.backgroundColor = PILL_BG;
-
-      // Pin ghost to its actual rendered width so transition starts from frame 1
-      ghost.style.width = ghost.getBoundingClientRect().width + 'px';
-      ghost.getBoundingClientRect(); // force reflow
-      // Collapse ghost → Let's talk! centres (.morphing uses !important to override inline)
-      ghost.classList.add('morphing');
-
-      panel.getBoundingClientRect(); // force reflow
-
-      const mobile = window.innerWidth <= 768;
-
-      // Floating card — smaller, centered, doesn't fill the screen
-      const panelW    = mobile ? window.innerWidth         : Math.min(780, window.innerWidth - 250);
-      const panelH    = mobile ? (window.innerHeight - 70) : Math.min(640, window.innerHeight - 200);
-      const panelLeft = mobile ? 0 : (window.innerWidth  - panelW) / 2;
-      const panelTop  = mobile ? 0 : (window.innerHeight - panelH) / 2 - 30;
-      const endRadius = mobile ? '0' : '20px';
-
-      // Morph: pill → floating card (spring easing)
-      panel.style.transition = [
-        `left ${DUR} ${EASE_OPEN}`,
-        `top ${DUR} ${EASE_OPEN}`,
-        `width ${DUR} ${EASE_OPEN}`,
-        `height ${DUR} ${EASE_OPEN}`,
-        `border-radius ${DUR} ${EASE_OPEN}`,
-        `background-color ${DUR} ease`
-      ].join(', ');
-
-      panel.style.left            = panelLeft + 'px';
-      panel.style.top             = panelTop  + 'px';
-      panel.style.width           = panelW    + 'px';
-      panel.style.height          = panelH    + 'px';
-      panel.style.borderRadius    = endRadius;
-      panel.style.backgroundColor = glassBg();
-      panel.classList.add('glass');
-
-      setTimeout(() => {
-        bioContent.classList.add('visible');
-        panel.style.pointerEvents = 'all';
-      }, 500);
+          const from = new DOMMatrix(first.transform);
+          const to   = new DOMMatrix(last.transform);
+          const f0 = squeeze(from.f, parseFloat(first.height) || 0);
+          const f1 = squeeze(to.f, parseFloat(last.height) || 0);
+          if (f0 === from.f && f1 === to.f) return;
+          from.f = f0; to.f = f1;
+          first.transform = from.toString();
+          last.transform  = to.toString();
+          kf.forEach(k => { delete k.computedOffset; });
+          fx.setKeyframes(kf);
+        } catch (e) {}
+      });
     }
 
-    // ── Close ──────────────────────────────────────────────
-    function closeBio() {
-      if (!isOpen) return;
-      isOpen    = false;
-      isClosing = true;
+    // Every card glides from where it is to where it ends up, resizing and
+    // re-cropping its image on the way, with the same easing as About Me.
+    const vtStyle = document.head.appendChild(document.createElement('style'));
+    const VT_MS = 650, VT_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'; // keep in sync with the ::view-transition CSS
 
-      // Remove theme-transitioning immediately — its !important would block the morph animation
-      panel.classList.remove('theme-transitioning');
+    // Slide the cards that leave the frame, in step with the cards pushing them
+    function pushAway(pushes) {
+      const anims = [];
+      pushes.forEach(([i, dx, dy]) => {
+        try {
+          const pe = `::view-transition-group(card-${i})`;
+          const base = getComputedStyle(root, pe).transform;
+          if (!base || base === 'none') return;
+          const from = new DOMMatrix(base);
+          const to = DOMMatrix.fromMatrix(from);
+          to.e += dx; to.f += dy;
+          anims.push(root.animate(
+            [{ transform: from.toString() }, { transform: to.toString() }],
+            { duration: VT_MS, easing: VT_EASE, fill: 'both', pseudoElement: pe }
+          ));
+        } catch (e) {}
+      });
+      return anims;
+    }
 
-      panel.style.pointerEvents = 'none';
-      bioContent.classList.remove('visible');
+    // keep: indexes of cards that always grow into place, even if they end below the fold
+    function morph(update, keep = []) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!document.startViewTransition || reduce) { update(); return; }
 
-      // Let's talk! starts moving back after a short offset (not immediately)
-      setTimeout(() => ghost.classList.remove('morphing'), 200);
+      root.classList.add('vt');
+      cards.forEach((card, i) => { card.style.viewTransitionName = 'card-' + i; });
+      about.style.viewTransitionName = 'about';
+      const before = Array.from(cards, card => card.getBoundingClientRect());
+      let pushes = [];
 
-      setTimeout(() => {
+      const t = document.startViewTransition(() => {
+        update();
+        // Cards that end up on screen (+ the kept ones) grow into place; the others are
+        // pushed out of the frame by them, keeping the gap, never overlapping.
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const after = Array.from(cards, card => card.getBoundingClientRect());
+        const staying = [], leaving = [];
+        after.forEach((r, i) => (keep.includes(i) || (r.bottom > 0 && r.top < vh) ? staying : leaving).push(i));
+        leaving.forEach(i => { cards[i].style.viewTransitionName = 'none'; });
 
-        // Morph: full panel → pill
-        panel.style.transition = [
-          `left ${DUR} ${EASE}`,
-          `top ${DUR} ${EASE}`,
-          `width ${DUR} ${EASE}`,
-          `height ${DUR} ${EASE}`,
-          `border-radius ${DUR} ${EASE}`,
-          `background-color ${DUR} ease`
-        ].join(', ');
-
-        panel.classList.remove('glass');
-        panel.style.left            = pillRect.left   + 'px';
-        panel.style.top             = pillRect.top    + 'px';
-        panel.style.width           = pillRect.width  + 'px';
-        panel.style.height          = pillRect.height + 'px';
-        panel.style.borderRadius    = '10px';
-        panel.style.backgroundColor = PILL_BG;
-
-        // At 90% of shrink: Carolina text cuts in cleanly
-        setTimeout(() => {
-          pillText.style.transform = 'scale(1)';
-        }, 495);
-
-      }, 150);
-
-      // Final cleanup — runs after ghost fully expands (200ms delay + 650ms transition)
-      // Snaps panel exactly onto ghost, restores all state cleanly
-      setTimeout(() => {
-        if (!isOpen) {
-          isClosing = false;
-          ghost.style.width = '';
-          snapToGhost();
-          pillText.style.transform  = 'scale(1)';
-          panel.style.pointerEvents = 'all';
-          panel.style.cursor        = 'pointer';
+        if (staying.length && leaving.length) {
+          const maxOf = (rects, side) => Math.max(...staying.map(i => rects[i][side]));
+          const right0 = maxOf(before, 'right'),  dx = maxOf(after, 'right')  - right0;
+          const bottom0 = maxOf(before, 'bottom'), dy = maxOf(after, 'bottom') - bottom0;
+          // the top card (e.g. Bombas) opens diagonally: cards beside it ride along its corner
+          const anchor = staying.reduce((a, i) => (before[i].top < before[a].top ? i : a));
+          const diag = after[anchor].bottom - before[anchor].bottom;
+          pushes = leaving.map(i => {
+            const r = before[i];
+            return r.left >= right0 - 1
+              ? [i, Math.max(dx, vw - r.left), diag]  // beside the growing cards → pushed right + down
+              : [i, 0, Math.max(dy, vh - r.top)];     // below them → pushed down
+          });
         }
-      }, 900);
+        vtStyle.textContent = [
+          ...staying.map(i => `::view-transition-group(card-${i}) { z-index: 1; }`),
+          ...leaving.map(i => `::view-transition-old(card-${i}) { opacity: 1; }`)
+        ].join('\n');
+      });
+      let pushAnims = [];
+      t.ready.then(() => { softenFarMoves(keep); pushAnims = pushAway(pushes); }).catch(() => {});
+      t.finished.finally(() => {
+        pushAnims.forEach(a => a.cancel());
+        root.classList.remove('vt');
+        cards.forEach(card => { card.style.viewTransitionName = ''; });
+        about.style.viewTransitionName = '';
+        vtStyle.textContent = '';
+      });
     }
 
-    // ── About me pill hover ───────────────────────────────
-    panel.addEventListener('mouseenter', () => {
-      if (!isOpen) panel.style.backgroundColor = isDark ? '#2a2a2a' : '#e8e8e8';
-    });
-    panel.addEventListener('mouseleave', () => {
-      if (!isOpen) panel.style.backgroundColor = PILL_BG;
+    // Load (and decode) both views' images once the page is idle,
+    // so switching views never waits on a download.
+    function preloadCardImages() {
+      const urls = new Set();
+      document.querySelectorAll('.card-bg').forEach(el => {
+        const m = /url\(['"]?([^'")]+)['"]?\)/.exec(el.getAttribute('style') || '');
+        if (m) urls.add(m[1]);
+      });
+      document.querySelectorAll('.card-art image').forEach(img => urls.add(img.getAttribute('href')));
+      urls.forEach(src => {
+        const img = new Image();
+        img.src = src;
+        if (img.decode) img.decode().catch(() => {});
+      });
+    }
+    window.addEventListener('load', () => {
+      (window.requestIdleCallback || (cb => setTimeout(cb, 1500)))(preloadCardImages);
     });
 
-    // ── Dark mode toggle ──────────────────────────────────
+    // ── List / grid view ──────────────────────────────────
+    // Going back to the list, Bombas and Insomnia always grow and push the rest away
+    const LEAD = ['Bombas', 'Insomnia Cookies']
+      .map(name => Array.from(cards).findIndex(card => card.dataset.project === name))
+      .filter(i => i >= 0);
+
+    function toggleView() {
+      const toList = root.classList.contains('view-grid');
+      morph(() => {
+        const grid = root.classList.toggle('view-grid');
+        store('view', grid ? 'grid' : 'list');
+        window.scrollTo(0, 0);
+      }, toList ? LEAD : []);
+    }
+
+    // ── Intro video ───────────────────────────────────────
+    // Starts leaving just before the C finishes its turn (so it never sits still),
+    // once the page has loaded. Until then the C keeps spinning. Click to skip, 7s max.
+    (function intro() {
+      const el = document.getElementById('site-intro');
+      if (!root.classList.contains('show-intro')) { el.remove(); return; }
+      try { sessionStorage.setItem('introSeen', '1'); } catch (e) {}
+
+      const LEAVE_BEFORE_END = 0.6;   // seconds before the end of the turn
+      const video = el.querySelector('video');
+      video.loop = true;
+      let pageDone = document.readyState === 'complete', leaving = false;
+
+      function leave() {
+        if (leaving) return;
+        leaving = true;
+        el.classList.add('is-out');
+        setTimeout(() => { root.classList.remove('show-intro'); el.remove(); }, 750);
+      }
+
+      (function watch() {
+        if (leaving) return;
+        const d = video.duration;
+        if (pageDone && d && video.currentTime >= d - LEAVE_BEFORE_END) leave();
+        else requestAnimationFrame(watch);
+      })();
+
+      window.addEventListener('load', () => { pageDone = true; });
+      video.addEventListener('error', () => { if (pageDone) leave(); else window.addEventListener('load', leave); });
+      el.addEventListener('click', leave);
+      setTimeout(leave, 7000);
+
+      // autoplay blocked (e.g. low-power mode) → don't wait for the video
+      video.play().catch(() => { if (pageDone) leave(); else window.addEventListener('load', leave); });
+    })();
+
+    // ── Dark mode ─────────────────────────────────────────
     function toggleTheme() {
-      isDark = !isDark;
-      document.body.classList.toggle('dark-mode', isDark);
-      PILL_BG = isDark ? '#1a1a1a' : '#f4f4f4';
-      // Always update panel background with smooth transition
-      panel.classList.add('theme-transitioning');
-      panel.style.backgroundColor = isOpen ? glassBg() : PILL_BG;
-      setTimeout(() => panel.classList.remove('theme-transitioning'), 300);
-      document.getElementById('theme-sun').style.display  = isDark ? 'none'  : 'block';
-      document.getElementById('theme-moon').style.display = isDark ? 'block' : 'none';
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      const dark = root.classList.toggle('dark-mode');
+      store('theme', dark ? 'dark' : 'light');
     }
 
-    // ── Panel click (pill → open) ──────────────────────────
-    function onPanelClick(e) {
-      if (e.target.closest('.bio-close')) return;
-      if (!isOpen) openBio();
-    }
-
-    // ── Email ──────────────────────────────────────────────
-    function sendEmail() {
-      window.location.href = 'mailto:carovazqu13@gmail.com';
-    }
-
-    // ── Project cards ──────────────────────────────────────
-    document.querySelectorAll('.card').forEach(card => {
+    // ── Project cards ─────────────────────────────────────
+    cards.forEach(card => {
       card.addEventListener('click', () => {
-        if (card.dataset.locked === 'true') { openPw(); return; }
         if (card.dataset.page) window.location.href = card.dataset.page;
       });
     });
-
-    // ── Password ───────────────────────────────────────────
-    function openPw() {
-      document.getElementById('pw-overlay').classList.add('open');
-      setTimeout(() => document.getElementById('pw-input').focus(), 50);
-    }
-    function closePw() {
-      document.getElementById('pw-overlay').classList.remove('open');
-      document.getElementById('pw-input').value = '';
-      document.getElementById('pw-error').classList.remove('show');
-    }
-    function checkPw() {
-      const val = document.getElementById('pw-input').value.trim().toLowerCase();
-      if (val === 'sockcompany') {
-        sessionStorage.setItem('bombas_unlocked', '1');
-        closePw();
-        window.location.href = 'bombas.html';
-      }
-      else { document.getElementById('pw-error').classList.add('show'); }
-    }
-
-    document.getElementById('pw-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter')  checkPw();
-      if (e.key === 'Escape') closePw();
-    });
-    document.getElementById('pw-overlay').addEventListener('click', e => {
-      if (e.target === document.getElementById('pw-overlay')) closePw();
-    });
-
-    // Force correct layout when page is restored from bfcache (back navigation)
-    window.addEventListener('pageshow', (e) => {
-      if (e.persisted) window.location.reload();
-    });
-
   </script>
 </body>
 </html>
