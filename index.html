@@ -166,7 +166,6 @@
     .card[data-project="Insomnia Cookies"] { background: #3b0055; }
 
     .card[data-project="Bombas"] .card-video { object-position: 50% 0; }
-    html.view-grid .card[data-project="Bombas"] .card-video { object-position: 44% 0; }
 
     .card-label {
       position: relative;
@@ -467,6 +466,28 @@
     ::view-transition-image-pair(topbar),
     ::view-transition-image-pair(about) { overflow: visible; border-radius: 0; }
 
+    /* ═══════════════════════════════════════════
+       LIGHT ⇄ DARK — the whole page, panel included, cross-fades as one
+       image, so nothing changes before the rest (instant where unsupported)
+    ═══════════════════════════════════════════ */
+    html.theme-switch,
+    html.theme-switch *,
+    html.theme-switch *::before,
+    html.theme-switch *::after { transition: none !important; }
+    html.theme-switch::view-transition-group(*) { animation: none; }
+    html.theme-switch::view-transition-image-pair(*) { isolation: isolate; }
+    html.theme-switch::view-transition-old(*),
+    html.theme-switch::view-transition-new(*) {
+      animation-duration: 0.3s;
+      animation-timing-function: ease;
+      animation-fill-mode: both;
+      mix-blend-mode: plus-lighter;
+    }
+    html.theme-switch::view-transition-old(*) { opacity: 1; animation-name: theme-out; }
+    html.theme-switch::view-transition-new(*) { animation-name: theme-in; }
+    @keyframes theme-out { to   { opacity: 0; } }
+    @keyframes theme-in  { from { opacity: 0; } }
+
     @media (prefers-reduced-motion: reduce) {
       .site, .card, .about { transition: none !important; }
     }
@@ -530,9 +551,10 @@
     <main class="grid">
 
       <div class="card full" data-project="Bombas" data-page="bombas.html">
-        <video preload="metadata" class="card-video" autoplay loop muted playsinline>
-          <source src="images/00.mp4" type="video/mp4">
+        <video preload="metadata" class="card-video list-only" autoplay loop muted playsinline>
+          <source src="images/bombas-home.mp4" type="video/mp4">
         </video>
+        <div class="card-bg grid-only" style="background-image: url('images/bombas-grid.jpg');"></div>
         <span class="card-label">Bombas</span>
       </div>
 
@@ -551,7 +573,6 @@
       <div class="card full" data-project="Artois Probability" data-page="artois.html">
         <div class="card-bg list-only" style="background-image: url('images/artois.jpg');"></div>
         <div class="card-bg grid-only" style="background-image: url('images/artois-grid.jpg');"></div>
-        <div class="card-bg grid-only side-only" style="background-image: url('images/artois-side.jpg');"></div>
         <span class="card-label">Artois Probability</span>
       </div>
 
@@ -572,7 +593,6 @@
       <div class="card full" data-project="La Industria" data-page="laindustria.html">
         <div class="card-bg list-only" style="background-image: url('images/laindustria.jpg');"></div>
         <div class="card-bg grid-only" style="background-image: url('images/laindustria-grid.jpg');"></div>
-        <div class="card-bg grid-only side-only" style="background-image: url('images/laindustria-side.jpg');"></div>
         <span class="card-label">La Industria</span>
       </div>
 
@@ -650,6 +670,24 @@
       if (e.key === 'Escape' && root.classList.contains('about-open')) closeAbout();
     });
 
+    // ── Card videos: only the ones you can see play ───────
+    // (paused while the cards move, so the animation stays smooth)
+    const videos = Array.from(document.querySelectorAll('.card-video'));
+    const inView = new Set();
+    function syncVideos() {
+      if (root.classList.contains('vt')) return;
+      videos.forEach(v => {
+        const show = inView.has(v) && v.getClientRects().length > 0;
+        if (show && v.paused) v.play().catch(() => {});
+        else if (!show && !v.paused) v.pause();
+      });
+    }
+    const videoObserver = new IntersectionObserver(entries => {
+      entries.forEach(e => (e.isIntersecting ? inView.add(e.target) : inView.delete(e.target)));
+      syncVideos();
+    }, { rootMargin: '200px' });
+    videos.forEach(v => videoObserver.observe(v));
+
     // ── Animated layout changes (View Transitions API) ────
 
     // Cards far off screen start/end just past the edge instead of thousands
@@ -715,6 +753,7 @@
       if (!document.startViewTransition || reduce) { update(); return; }
 
       root.classList.add('vt');
+      videos.forEach(v => v.pause());
       cards.forEach((card, i) => { card.style.viewTransitionName = 'card-' + i; });
       about.style.viewTransitionName = 'about';
       const before = Array.from(cards, card => card.getBoundingClientRect());
@@ -757,6 +796,7 @@
         cards.forEach(card => { card.style.viewTransitionName = ''; });
         about.style.viewTransitionName = '';
         vtStyle.textContent = '';
+        syncVideos();
       });
     }
 
@@ -831,9 +871,22 @@
     })();
 
     // ── Dark mode ─────────────────────────────────────────
+    // Page, panel and buttons change together: one cross-fade of the whole
+    // page (View Transitions), or an instant switch where that isn't supported.
+    let themeRuns = 0;
     function toggleTheme() {
-      const dark = root.classList.toggle('dark-mode');
-      store('theme', dark ? 'dark' : 'light');
+      const apply = () => {
+        const dark = root.classList.toggle('dark-mode');
+        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+      };
+      const done = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (--themeRuns === 0) root.classList.remove('theme-switch');
+      }));
+      themeRuns++;
+      root.classList.add('theme-switch');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!document.startViewTransition || reduce || root.classList.contains('vt')) { apply(); done(); return; }
+      document.startViewTransition(apply).finished.finally(done);
     }
 
     // ── Project cards ─────────────────────────────────────
